@@ -1,0 +1,8 @@
+{
+  "name": "cliente-somnolencia",
+  "version": "1.0.0",
+  "description": "Frontend SPA minimalista y accesible para el Sistema de Monitoreo de Somnolencia",
+  "scripts": {
+    "start": "npx serve -l 5000"
+  }
+}

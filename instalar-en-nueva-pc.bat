@@ -13,11 +13,11 @@ python -m grpc_tools.protoc -I../protos --python_out=. --grpc_python_out=. ../pr
 cd ..
 
 echo [2/4] Restaurando paquetes NuGet de la Arquitectura Hexagonal (.NET)...
-dotnet restore
+dotnet restore Somnolencia.slnx
 
 echo [3/4] Instalando herramienta Entity Framework Core y aplicando migraciones...
 dotnet tool install --global dotnet-ef
-dotnet ef database update --project src/Somnolencia.Infrastructure/Somnolencia.Infrastructure.csproj --startup-project src/Somnolencia.WebApi/Somnolencia.WebApi.csproj
+dotnet ef database update --project servidor/src/Somnolencia.Infrastructure/Somnolencia.Infrastructure.csproj --startup-project servidor/src/Somnolencia.WebApi/Somnolencia.WebApi.csproj
 
 echo [4/4] Descargando contenedor Redis en Docker...
 docker compose pull

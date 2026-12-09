@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema de Monitoreo de Somnolencia y Fatiga Ocular</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <a href="#mainContent" class="skip-link">Saltar al contenido principal</a>
+
+  <div id="contenedorLogin" class="container py-5">
+    <div class="row justify-content-center my-5">
+      <div class="col-md-6 col-lg-4">
+        <div class="card-custom">
+          <div class="card-custom-header text-center justify-content-center flex-column py-4">
+            <div class="brand-icon mb-2">
+              <i class="bi bi-eye" aria-hidden="true"></i>
+            </div>
+            <h2>Monitoreo de Somnolencia</h2>
+            <span class="text-muted small">Ingreso seguro a la plataforma</span>
+          </div>
+          <div class="card-custom-body p-4">
+            <form id="formLogin">
+              <div class="mb-3">
+                <label for="inputUser" class="form-label small fw-semibold">Usuario</label>
+                <input type="text" id="inputUser" class="form-control" placeholder="Ej: conductor1 o admin" required autocomplete="username">
+              </div>
+              <div class="mb-3">
+                <label for="inputPass" class="form-label small fw-semibold">Contraseña</label>
+                <input type="password" id="inputPass" class="form-control" placeholder="Contraseña de acceso" required autocomplete="current-password">
+              </div>
+              <button type="submit" id="btnIngresar" class="btn btn-primary-custom w-100 fw-semibold">
+                <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Iniciar Sesión
+              </button>
+              <div id="alertaLogin" class="alert alert-danger mt-3 mb-0 small d-none" role="alert">
+                Usuario o contraseña incorrectos. Verifique sus credenciales.
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="contenedorApp" class="app-wrapper d-none">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <aside id="appSidebar" class="app-sidebar" aria-label="Navegación principal">
+      <div class="sidebar-header">
+        <div class="brand-icon" aria-hidden="true">
+          <i class="bi bi-shield-check"></i>
+        </div>
+        <div class="brand-info">
+          <h1>Somnolencia</h1>
+          <span>Cabina & Telemetría</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-title">Operación</div>
+        <button type="button" class="sidebar-link active" data-view="vista-monitoreo" aria-current="page">
+          <i class="bi bi-camera-video" aria-hidden="true"></i>
+          <span class="link-text">Cabina en Vivo</span>
+        </button>
+        <button type="button" class="sidebar-link" data-view="vista-mi-historial">
+          <i class="bi bi-clock-history" aria-hidden="true"></i>
+          <span class="link-text">Mi Historial</span>
+        </button>
+
+        <div class="admin-only d-none">
+          <div class="nav-section-title">Administración de Flota</div>
+          <button type="button" class="sidebar-link" data-view="vista-dashboard">
+            <i class="bi bi-speedometer2" aria-hidden="true"></i>
+            <span class="link-text">Dashboard de Flota</span>
+          </button>
+          <button type="button" class="sidebar-link" data-view="vista-gestion-conductores">
+            <i class="bi bi-people" aria-hidden="true"></i>
+            <span class="link-text">Gestión de Personal</span>
+          </button>
+          <button type="button" class="sidebar-link" data-view="vista-historial-global">
+            <i class="bi bi-journal-text" aria-hidden="true"></i>
+            <span class="link-text">Historial Global</span>
+          </button>
+          <button type="button" class="sidebar-link" data-view="vista-metricas">
+            <i class="bi bi-graph-up" aria-hidden="true"></i>
+            <span class="link-text">Validación Modelo IA</span>
+          </button>
+          <button type="button" class="sidebar-link" data-view="vista-auditoria">
+            <i class="bi bi-file-earmark-lock" aria-hidden="true"></i>
+            <span class="link-text">Auditoría del Sistema</span>
+          </button>
+          <button type="button" class="sidebar-link" data-view="vista-soporte">
+            <i class="bi bi-hdd-network" aria-hidden="true"></i>
+            <span class="link-text">Soporte y Endpoints</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" id="btnCerrarSesion" class="sidebar-link text-danger w-100">
+          <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
+          <span class="link-text">Cerrar Sesión</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="app-header">
+        <div class="header-left">
+          <button type="button" id="sidebarToggleBtn" class="btn-sidebar-toggle" aria-label="Abrir menú de navegación">
+            <i class="bi bi-list" aria-hidden="true"></i>
+          </button>
+          <h2 id="headerTitle" class="header-title">Cabina en Vivo</h2>
+        </div>
+        <div class="header-right">
+          <button type="button" id="themeToggleBtn" class="theme-toggle-btn" aria-label="Cambiar tema de color">
+            <i id="themeIcon" class="bi bi-sun" aria-hidden="true"></i>
+            <span id="themeLabel" class="d-none d-sm-inline">Modo Claro</span>
+          </button>
+          <div class="user-badge" aria-label="Usuario actual">
+            <span id="badgeConexion" class="status-indicator status-ok" title="Servicio de IA activo"></span>
+            <i class="bi bi-person-circle" aria-hidden="true"></i>
+            <div>
+              <span id="userNombreTxt" class="fw-semibold">Conductor</span>
+              <span id="userRolTxt" class="badge bg-secondary ms-1 small">Rol</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main id="mainContent" class="app-content" tabindex="-1">
+        
+        <section id="vista-monitoreo" class="menu-view active" aria-labelledby="headerTitle">
+          <div class="row g-4">
+            <div class="col-lg-7">
+              <div class="card-custom">
+                <div class="card-custom-header">
+                  <h3>Cámara de Cabina (Visión Nocturna & Telemetría)</h3>
+                  <div class="d-flex align-items-center gap-2">
+                    <button type="button" id="btnIniciar" class="btn btn-primary-custom btn-sm">
+                      <i class="bi bi-play-fill" aria-hidden="true"></i> Iniciar Cámara
+                    </button>
+                    <button type="button" id="btnCalibrar" class="btn btn-secondary-custom btn-sm" disabled>
+                      <i class="bi bi-sliders" aria-hidden="true"></i> Calibrar
+                    </button>
+                    <button type="button" id="btnDetener" class="btn btn-outline-danger btn-sm" disabled>
+                      <i class="bi bi-stop-fill" aria-hidden="true"></i> Detener
+                    </button>
+                  </div>
+                </div>
+                <div class="card-custom-body">
+                  <div class="row g-2 mb-3">
+                    <div class="col-sm-6">
+                      <label for="selectCamara" class="form-label small text-muted">Dispositivo de Video</label>
+                      <select id="selectCamara" class="form-select form-select-sm">
+                        <option value="">Cámara Frontal Predeterminada</option>
+                      </select>
+                    </div>
+                    <div class="col-sm-6 d-flex align-items-end gap-3 pb-1">
+                      <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="chkVisionNocturna" checked>
+                        <label class="form-check-label small" for="chkVisionNocturna">Visión Nocturna</label>
+                      </div>
+                      <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="chkAlarmaSonora" checked>
+                        <label class="form-check-label small" for="chkAlarmaSonora">Alarma Sonora</label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="video-container">
+                    <video id="videoCamara" class="night-mode-filter" autoplay playsinline muted></video>
+                    <canvas id="canvasOverlay"></canvas>
+                  </div>
+
+                  <div class="mt-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <label for="sliderSensibilidad" class="small text-muted">Sensibilidad de Cierre Ocular (Umbral EAR):</label>
+                      <span id="txtSensibilidadValor" class="fw-bold small">0.19</span>
+                    </div>
+                    <input type="range" class="form-range" id="sliderSensibilidad" min="0.10" max="0.32" step="0.01" value="0.19">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-5">
+              <div class="card-custom mb-4">
+                <div class="card-custom-header">
+                  <h3>Telemetría en Tiempo Real</h3>
+                  <span class="badge bg-secondary small">500 ms</span>
+                </div>
+                <div class="card-custom-body">
+                  <div class="row g-2 mb-3">
+                    <div class="col-4">
+                      <div class="gauge-box">
+                        <span class="label">Ojos (EAR)</span>
+                        <span id="valEarActual" class="val text-primary">0.00</span>
+                      </div>
+                    </div>
+                    <div class="col-4">
+                      <div class="gauge-box">
+                        <span class="label">Boca (MAR)</span>
+                        <span id="valMarActual" class="val text-warning">0.00</span>
+                      </div>
+                    </div>
+                    <div class="col-4">
+                      <div class="gauge-box">
+                        <span class="label">Fatiga Score</span>
+                        <span id="valScoreActual" class="val text-danger">0</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <div class="stat-card">
+                        <span class="stat-label">Cierre Continuo</span>
+                        <span id="valDuracionSueno" class="stat-value">0 ms</span>
+                      </div>
+                    </div>
+                    <div class="col-6">
+                      <div class="stat-card">
+                        <span class="stat-label">Bostezo Continuo</span>
+                        <span id="valDuracionBostezo" class="stat-value">0 ms</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="bannerAlerta" class="alert alert-secondary d-flex align-items-center gap-2 mb-0 py-2" role="status" aria-live="polite">
+                    <i class="bi bi-info-circle fs-5" aria-hidden="true"></i>
+                    <div>
+                      <div id="txtEstadoBanner" class="fw-semibold">Listo para Iniciar</div>
+                      <div id="txtDetalleBanner" class="small text-muted">Inicie la cámara para monitorear fatiga en ruta.</div>
+                    </div>
+                  </div>
+
+                  <canvas id="canvasCaptura" width="224" height="224" class="d-none"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="vista-mi-historial" class="menu-view" aria-hidden="true">
+          <div class="card-custom">
+            <div class="card-custom-header">
+              <h3>Mi Historial de Conducción</h3>
+              <div>
+                <span class="text-muted small me-2">Total incidentes: <strong id="txtTotalIncidentesPersonal">0</strong></span>
+                <button type="button" class="btn btn-outline-custom btn-sm" onclick="window.print()">
+                  <i class="bi bi-printer" aria-hidden="true"></i> Imprimir Bitácora
+                </button>
+              </div>
+            </div>
+            <div class="card-custom-body p-0">
+              <div class="table-responsive">
+                <table class="table-custom" aria-label="Historial de eventos de fatiga del conductor">
+                  <thead>
+                    <tr>
+                      <th scope="col">Fecha y Hora</th>
+                      <th scope="col">Severidad</th>
+                      <th scope="col">Duración (ms)</th>
+                      <th scope="col">Métricas (EAR / MAR)</th>
+                      <th scope="col">Puntaje</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tablaHistorialPersonal">
+                    <tr>
+                      <td colspan="5" class="text-center text-muted py-3">Cargando bitácora personal...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="vista-dashboard" class="menu-view" aria-hidden="true">
+          <div class="row g-3 mb-4">
+            <div class="col-md-4">
+              <div class="stat-card">
+                <span class="stat-label">Total Micro-sueños Registrados</span>
+                <span id="kpiTotalMicrosuenos" class="stat-value text-primary">0</span>
+                <span class="stat-sub">Persistidos en PostgreSQL 18</span>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="stat-card">
+                <span class="stat-label">Conductor con Mayor Somnolencia</span>
+                <span id="kpiTrabajadorCritico" class="stat-value text-danger">-</span>
+                <span id="kpiDetalleTrabajador" class="stat-sub">0 micro-sueños</span>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="stat-card">
+                <span class="stat-label">Franja Horaria Crítica</span>
+                <span id="kpiFranjaCritica" class="stat-value text-warning">-</span>
+                <span class="stat-sub">Pico de micro-sueños en la flota</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+              <div class="card-custom h-100">
+                <div class="card-custom-header">
+                  <h3>Micro-sueños por Franja Horaria (00:00 - 23:00)</h3>
+                </div>
+                <div class="card-custom-body" style="height: 280px;">
+                  <canvas id="chartPorHora"></canvas>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <div class="card-custom h-100">
+                <div class="card-custom-header">
+                  <h3>Promedio de Duración de Somnolencia por Conductor</h3>
+                </div>
+                <div class="card-custom-body" style="height: 280px;">
+                  <canvas id="chartPorTrabajador"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-custom">
+            <div class="card-custom-header">
+              <h3>Resumen General de Desempeño de la Flota</h3>
+            </div>
+            <div class="card-custom-body p-0">
+              <div class="table-responsive">
+                <table class="table-custom">
+                  <thead>
+                    <tr>
+                      <th scope="col">Conductor</th>
+                      <th scope="col">Total Alertas</th>
+                      <th scope="col">Promedio Duración (ms)</th>
+                      <th scope="col">Cierre Máximo (ms)</th>
+                      <th scope="col">Promedio Score</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tablaRankingTrabajadores"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="vista-gestion-conductores" class="menu-view" aria-hidden="true">
+          <div class="row g-4">
+            <div class="col-lg-6">
+              <div class="card-custom">
+                <div class="card-custom-header">
+                  <h3>Registrar Conductor o Administrador</h3>
+                </div>
+                <div class="card-custom-body">
+                  <form id="formUsuario">
+                    <div class="mb-3">
+                      <label for="inputNuevoUser" class="form-label small fw-semibold">Nombre de Usuario (Login)</label>
+                      <input type="text" id="inputNuevoUser" class="form-control" placeholder="Ej: conductor4" required>
+                    </div>
+                    <div class="mb-3">
+                      <label for="inputNuevoNombre" class="form-label small fw-semibold">Nombre Completo del Trabajador</label>
+                      <input type="text" id="inputNuevoNombre" class="form-control" placeholder="Ej: Roberto Sánchez (Ruta Sierra)" required>
+                    </div>
+                    <div class="mb-3">
+                      <label for="inputNuevoPass" class="form-label small fw-semibold">Contraseña Inicial</label>
+                      <input type="password" id="inputNuevoPass" class="form-control" placeholder="Contraseña segura" required>
+                    </div>
+                    <div class="mb-3">
+                      <label for="selectNuevoRol" class="form-label small fw-semibold">Rol Asignado</label>
+                      <select id="selectNuevoRol" class="form-select">
+                        <option value="Conductor">Conductor</option>
+                        <option value="Administrador">Administrador</option>
+                      </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary-custom w-100 fw-semibold">
+                      <i class="bi bi-person-plus me-1" aria-hidden="true"></i> Guardar en Base de Datos
+                    </button>
+                    <div id="alertaUsuario" class="mt-3 d-none" role="alert"></div>
+                  </form>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <div class="card-custom">
+                <div class="card-custom-header">
+                  <h3>Cuentas Predeterminadas del Sistema</h3>
+                </div>
+                <div class="card-custom-body">
+                  <ul class="list-group list-group-flush small">
+                    <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                      <div>
+                        <strong>admin</strong> (Administrador General)
+                        <div class="text-muted">Password: admin123</div>
+                      </div>
+                      <span class="badge bg-primary">Administrador</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                      <div>
+                        <strong>conductor1</strong> (Carlos Mendoza - Turno Nocturno)
+                        <div class="text-muted">Password: 123456</div>
+                      </div>
+                      <span class="badge bg-secondary">Conductor</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                      <div>
+                        <strong>conductor2</strong> (Diego Ordoñez - Ruta Costera)
+                        <div class="text-muted">Password: 123456</div>
+                      </div>
+                      <span class="badge bg-secondary">Conductor</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                      <div>
+                        <strong>conductor3</strong> (Mateo Sarmiento - Transporte Pesado)
+                        <div class="text-muted">Password: 123456</div>
+                      </div>
+                      <span class="badge bg-secondary">Conductor</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="vista-historial-global" class="menu-view" aria-hidden="true">
+          <div class="card-custom">
+            <div class="card-custom-header flex-wrap gap-2">
+              <h3>Control de Historial Global de Flota</h3>
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" id="btnFiltroMadrugada" class="btn btn-outline-warning btn-sm">
+                  <i class="bi bi-moon me-1" aria-hidden="true"></i> Madrugada (22:00 - 06:00)
+                </button>
+                <button type="button" id="btnLimpiarFiltros" class="btn btn-outline-custom btn-sm">
+                  <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i> Todos
+                </button>
+              </div>
+            </div>
+            <div class="card-custom-body pb-0">
+              <div class="row g-2 mb-3">
+                <div class="col-md-5">
+                  <label for="inputFiltroConductor" class="visually-hidden">Filtrar por conductor</label>
+                  <input type="text" id="inputFiltroConductor" class="form-control form-control-sm" placeholder="Buscar por nombre de conductor...">
+                </div>
+                <div class="col-md-4">
+                  <label for="selectFiltroSeveridad" class="visually-hidden">Filtrar por severidad</label>
+                  <select id="selectFiltroSeveridad" class="form-select form-select-sm">
+                    <option value="">Todas las severidades</option>
+                    <option value="CRITICO_MICROSUEÑO">CRITICO_MICROSUEÑO</option>
+                    <option value="NIVEL_1_SOMNOLENCIA">NIVEL_1_SOMNOLENCIA</option>
+                    <option value="ALERTA_BOSTEZO_PROLONGADO">ALERTA_BOSTEZO_PROLONGADO</option>
+                  </select>
+                </div>
+                <div class="col-md-3">
+                  <button type="button" id="btnBuscarGlobal" class="btn btn-primary-custom btn-sm w-100">
+                    <i class="bi bi-search me-1" aria-hidden="true"></i> Filtrar
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="card-custom-body p-0">
+              <div class="table-responsive">
+                <table class="table-custom" aria-label="Historial global de incidentes de toda la flota">
+                  <thead>
+                    <tr>
+                      <th scope="col">Conductor</th>
+                      <th scope="col">Fecha y Hora</th>
+                      <th scope="col">Severidad</th>
+                      <th scope="col">Duración (ms)</th>
+                      <th scope="col">EAR / MAR</th>
+                      <th scope="col">Score</th>
+                      <th scope="col" class="text-end">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tablaHistorialGlobal"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="vista-metricas" class="menu-view" aria-hidden="true">
+          <div class="row g-4">
+            <div class="col-lg-5">
+              <div class="card-custom h-100">
+                <div class="card-custom-header">
+                  <h3>Validación Científica del Modelo IA</h3>
+                  <span class="badge bg-primary small">API v2</span>
+                </div>
+                <div class="card-custom-body">
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <div class="stat-card">
+                        <span class="stat-label">Accuracy</span>
+                        <span id="valAccuracy" class="stat-value text-primary">89.9%</span>
+                      </div>
+                    </div>
+                    <div class="col-6">
+                      <div class="stat-card">
+                        <span class="stat-label">Precision</span>
+                        <span id="valPrecision" class="stat-value text-success">91.8%</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <div class="stat-card">
+                        <span class="stat-label">Recall</span>
+                        <span id="valRecall" class="stat-value text-warning">91.2%</span>
+                      </div>
+                    </div>
+                    <div class="col-6">
+                      <div class="stat-card">
+                        <span class="stat-label">F1-Score</span>
+                        <span id="valF1Score" class="stat-value text-info">91.5%</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="small text-muted">
+                    Total muestras de prueba evaluadas: <strong id="valTotalMuestras">316</strong> (Tomas et al., 2026).
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-7">
+              <div class="card-custom h-100">
+                <div class="card-custom-header">
+                  <h3>Matriz de Confusión</h3>
+                </div>
+                <div class="card-custom-body">
+                  <div class="table-responsive">
+                    <table class="table-custom text-center" aria-label="Matriz de confusión de validación del modelo">
+                      <thead>
+                        <tr>
+                          <th scope="col">Clase Real \ Predicha</th>
+                          <th scope="col">Despierto (0)</th>
+                          <th scope="col">Somnoliento (1)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <th scope="row">Despierto (0)</th>
+                          <td id="valTN" class="fw-bold text-success">135 (TN)</td>
+                          <td id="valFP" class="fw-bold text-muted">0 (FP)</td>
+                        </tr>
+                        <tr>
+                          <th scope="row">Somnoliento (1)</th>
+                          <td id="valFN" class="fw-bold text-warning">32 (FN)</td>
+                          <td id="valTP" class="fw-bold text-danger">149 (TP)</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="small text-muted mt-3">
+                    Demostración de alto recall sin falsas alarmas diurnas (FP = 0).
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="vista-auditoria" class="menu-view" aria-hidden="true">
+          <div class="card-custom">
+            <div class="card-custom-header">
+              <h3>Registro Inmutable de Auditoría de Seguridad</h3>
+              <span class="badge bg-secondary small">audit_logs</span>
+            </div>
+            <div class="card-custom-body p-0">
+              <div class="table-responsive">
+                <table class="table-custom" aria-label="Registro de auditoría de seguridad del sistema">
+                  <thead>
+                    <tr>
+                      <th scope="col">Fecha y Hora</th>
+                      <th scope="col">Usuario Ejecutor</th>
+                      <th scope="col">Rol</th>
+                      <th scope="col">Acción</th>
+                      <th scope="col">Detalle</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tablaAuditLogs">
+                    <tr>
+                      <td colspan="5" class="text-center text-muted py-3">Cargando registros de auditoría...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="vista-soporte" class="menu-view" aria-hidden="true">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div>
+              <span class="badge bg-secondary me-2">Arquitectura Hexagonal</span>
+              <span id="soporteEstadoGlobal" class="badge bg-success">Healthy</span>
+              <span id="soporteEntornoTxt" class="text-muted small ms-2">Entorno: -</span>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <a href="/swagger" target="_blank" rel="noopener noreferrer" class="btn btn-outline-custom btn-sm">
+                <i class="bi bi-file-code me-1" aria-hidden="true"></i> Swagger UI
+              </a>
+              <a href="/openapi/v1.json" target="_blank" rel="noopener noreferrer" class="btn btn-outline-custom btn-sm">
+                <i class="bi bi-braces me-1" aria-hidden="true"></i> Contrato OpenAPI
+              </a>
+              <a href="/health" target="_blank" rel="noopener noreferrer" class="btn btn-outline-custom btn-sm">
+                <i class="bi bi-heart-pulse me-1" aria-hidden="true"></i> Health JSON
+              </a>
+              <button type="button" id="btnActualizarSoporte" class="btn btn-primary-custom btn-sm">
+                <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i> Actualizar
+              </button>
+              <button type="button" id="btnReiniciarMetricas" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-trash3 me-1" aria-hidden="true"></i> Reiniciar
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3">
+              <div class="stat-card h-100">
+                <span class="stat-label">Consumo Total Endpoints</span>
+                <span id="soporteTotalPeticiones" class="stat-value">0</span>
+                <span id="soporteDetalleCodigos" class="small text-muted mt-1">2xx: 0 | 4xx: 0 | 5xx: 0</span>
+              </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+              <div class="stat-card h-100">
+                <span class="stat-label">Latencia Promedio / P95</span>
+                <span id="soporteLatenciaGlobal" class="stat-value">0 ms</span>
+                <span id="soporteLatenciaP95" class="small text-muted mt-1">P95 Global: 0 ms</span>
+              </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+              <div class="stat-card h-100">
+                <span class="stat-label">Memoria & Hilos (.NET)</span>
+                <span id="soporteMemoriaMb" class="stat-value">0 MB</span>
+                <span id="soporteHilosRuntime" class="small text-muted mt-1">Hilos: 0 | .NET</span>
+              </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+              <div class="stat-card h-100">
+                <span class="stat-label">Tiempo Activo (Uptime)</span>
+                <span id="soporteUptime" class="stat-value">0 s</span>
+                <span id="soporteUltimaConsulta" class="small text-muted mt-1">Actualizado: -</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-custom mb-4">
+            <div class="card-custom-header">
+              <h3>Comprobaciones de Salud de Infraestructura (Health Checks)</h3>
+              <span class="text-muted small">/health · /health/live · /health/ready</span>
+            </div>
+            <div class="card-custom-body">
+              <div id="contenedorSaludComponentes" class="row g-3"></div>
+            </div>
+          </div>
+
+          <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+              <div class="card-custom h-100">
+                <div class="card-custom-header">
+                  <h3>Consumo de Peticiones por Endpoint</h3>
+                </div>
+                <div class="card-custom-body">
+                  <div style="height: 260px;">
+                    <canvas id="chartConsumoEndpoints" aria-label="Gráfica de consumo de peticiones por endpoint" role="img"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <div class="card-custom h-100">
+                <div class="card-custom-header">
+                  <h3>Latencia Promedio y P95 por Endpoint (ms)</h3>
+                </div>
+                <div class="card-custom-body">
+                  <div style="height: 260px;">
+                    <canvas id="chartLatenciaEndpoints" aria-label="Gráfica de latencia por endpoint" role="img"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-custom mb-4">
+            <div class="card-custom-header">
+              <h3>Detalle Estadístico por Endpoint</h3>
+              <span class="badge bg-secondary small">Métricas en Tiempo Real</span>
+            </div>
+            <div class="card-custom-body p-0">
+              <div class="table-responsive">
+                <table class="table-custom" aria-label="Estadísticas de consumo por endpoint">
+                  <thead>
+                    <tr>
+                      <th scope="col">Método</th>
+                      <th scope="col">Ruta del Endpoint</th>
+                      <th scope="col">Total</th>
+                      <th scope="col">2xx</th>
+                      <th scope="col">4xx</th>
+                      <th scope="col">5xx</th>
+                      <th scope="col">Prom (ms)</th>
+                      <th scope="col">P95 (ms)</th>
+                      <th scope="col">Máx (ms)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tablaMetricasEndpoints">
+                    <tr>
+                      <td colspan="9" class="text-center text-muted py-3">Sin peticiones registradas aún.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-custom">
+            <div class="card-custom-header">
+              <h3>Políticas de Protección HTTP Activas</h3>
+              <span class="badge bg-secondary small">Hardening & Rate Limiting</span>
+            </div>
+            <div class="card-custom-body p-0">
+              <div class="table-responsive">
+                <table class="table-custom" aria-label="Políticas de protección HTTP activas">
+                  <thead>
+                    <tr>
+                      <th scope="col">Política</th>
+                      <th scope="col">Estado</th>
+                      <th scope="col">Configuración Aplicada</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tablaPoliticasHttp"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalEliminarRegistro" tabindex="-1" aria-labelledby="modalEliminarLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="background-color: var(--bg-surface); border: 1px solid var(--border-color); color: var(--text-main);">
+        <div class="modal-header" style="border-bottom: 1px solid var(--border-color);">
+          <h1 class="modal-title fs-6 fw-bold" id="modalEliminarLabel">Confirmar Eliminación Transaccional</h1>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-1">¿Está seguro de que desea eliminar permanentemente este incidente de somnolencia de la base de datos?</p>
+          <small class="text-danger fw-semibold">Esta acción quedará registrada en la bitácora de auditoría del sistema con su nombre de usuario.</small>
+        </div>
+        <div class="modal-footer" style="border-top: 1px solid var(--border-color);">
+          <button type="button" class="btn btn-outline-custom btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" id="btnConfirmarEliminar" class="btn btn-danger btn-sm">Confirmar Eliminación</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

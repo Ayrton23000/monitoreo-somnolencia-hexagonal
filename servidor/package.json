@@ -1,0 +1,10 @@
+{
+  "name": "servidor-somnolencia",
+  "version": "1.0.0",
+  "description": "Backend Hexagonal en .NET 10 para monitoreo de somnolencia",
+  "scripts": {
+    "start": "dotnet run --project src/Somnolencia.WebApi/Somnolencia.WebApi.csproj",
+    "build": "dotnet build Somnolencia.slnx",
+    "test": "dotnet test"
+  }
+}

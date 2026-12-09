@@ -1,0 +1,9 @@
+{
+  "name": "monitoreo-somnolencia-hexagonal",
+  "version": "1.0.0",
+  "description": "Sistema de Monitoreo de Somnolencia y Fatiga Ocular - Arquitectura Hexagonal N-Capas",
+  "scripts": {
+    "servidor": "dotnet run --project servidor/src/Somnolencia.WebApi/Somnolencia.WebApi.csproj",
+    "build": "dotnet build Somnolencia.slnx"
+  }
+}

@@ -1,0 +1,194 @@
+openapi: 3.0.3
+info:
+  title: API Monitoreo Nocturno de Somnolencia y Fatiga Ocular
+  description: Servicio Web RESTful desacoplado bajo Arquitectura Hexagonal y principios de Programación Web Segura (UTMACH).
+  version: 2.0.0
+servers:
+  - url: http://localhost:5000
+    description: Servidor de Desarrollo Local HTTP
+  - url: https://localhost:5001
+    description: Servidor de Desarrollo Seguro HTTPS
+paths:
+  /health:
+    get:
+      summary: Health Check de Disponibilidad
+      responses:
+        '200':
+          description: Servicio saludable
+  /api/v1/auth/login:
+    post:
+      summary: Autenticación Stateless JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Token emitido exitosamente
+        '401':
+          description: Credenciales inválidas
+  /api/v1/monitoreo/evaluar:
+    post:
+      summary: Evaluar fotograma y telemetría ocular
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelemetriaOcularEntradaDto'
+      responses:
+        '200':
+          description: Evaluación completada con enlaces HATEOAS
+        '401':
+          description: No autenticado
+        '429':
+          description: Límite de tasa excedido
+  /api/v1/monitoreo/historial/mio:
+    get:
+      summary: Historial personal del conductor autenticado
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Listado de eventos de fatiga del conductor
+  /api/v1/admin/dashboard:
+    get:
+      summary: Métricas y KPIs de la flota (Solo Administrador)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Resumen general de incidentes y distribución horaria
+  /api/v1/admin/historial:
+    get:
+      summary: Historial global filtrado de incidentes
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conductor
+          in: query
+          schema:
+            type: string
+        - name: severidad
+          in: query
+          schema:
+            type: string
+        - name: horaInicio
+          in: query
+          schema:
+            type: integer
+        - name: horaFin
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Listado global de incidentes
+  /api/v1/admin/historial/{eventoId}:
+    delete:
+      summary: Eliminación transaccional con auditoría de un registro
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: eventoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Registro eliminado correctamente
+        '404':
+          description: Registro no encontrado
+  /api/v1/admin/usuarios:
+    post:
+      summary: Registro de nuevo conductor o administrador
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password, rol]
+              properties:
+                username:
+                  type: string
+                nombreCompleto:
+                  type: string
+                password:
+                  type: string
+                rol:
+                  type: string
+                  enum: [Conductor, Administrador]
+      responses:
+        '201':
+          description: Usuario creado exitosamente
+        '409':
+          description: El nombre de usuario ya existe
+  /api/v1/admin/audit-logs:
+    get:
+      summary: Bitácora inmutable de auditoría de seguridad
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Listado de acciones administrativas críticas
+  /api/v2/admin/metricas-modelo:
+    get:
+      summary: Métricas científicas de validación del modelo IA
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Matriz de confusión, accuracy, precision, recall y F1-score
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    TelemetriaOcularEntradaDto:
+      type: object
+      required:
+        - conductorId
+        - nombreConductor
+        - estadoOcularDetectado
+        - duracionCierreMs
+        - valorEar
+        - valorMar
+        - puntajeSomnolencia
+        - fotogramaBase64
+      properties:
+        conductorId:
+          type: string
+          format: uuid
+        nombreConductor:
+          type: string
+        estadoOcularDetectado:
+          type: string
+        duracionCierreMs:
+          type: number
+        confianzaModeloLocal:
+          type: number
+        valorEar:
+          type: number
+        valorMar:
+          type: number
+        puntajeSomnolencia:
+          type: integer
+        fotogramaBase64:
+          type: string
