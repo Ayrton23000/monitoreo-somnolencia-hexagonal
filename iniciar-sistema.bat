@@ -8,6 +8,24 @@ echo   SISTEMA DE MONITOREO DE SOMNOLENCIA Y FATIGA OCULAR
 echo =======================================================
 echo.
 
+echo [0/4] Verificando requisitos (.NET 10, Python y entorno virtual)...
+powershell -ExecutionPolicy Bypass -File "%~dp0verificar-entorno.ps1" -SoloVerificar >nul 2>&1
+if !ERRORLEVEL! NEQ 0 (
+    echo [!] Faltan requisitos o versiones correctas en esta PC. Ejecutando instalador automatico...
+    call "%~dp0instalar-en-nueva-pc.bat"
+)
+
+if not exist "%~dp0ai-ocular-service\venv\Scripts\python.exe" (
+    echo [!] Entorno virtual de Python no encontrado. Configurando automaticamente...
+    call "%~dp0instalar-en-nueva-pc.bat"
+) else (
+    "%~dp0ai-ocular-service\venv\Scripts\python.exe" -c "import tensorflow, tf_keras, grpc" >nul 2>&1
+    if !ERRORLEVEL! NEQ 0 (
+        echo [!] El entorno virtual de Python pertenece a otra PC o esta incompleto. Reconstruyendo...
+        call "%~dp0instalar-en-nueva-pc.bat"
+    )
+)
+
 echo [1/4] Comprobando estado del servicio Docker...
 docker info >nul 2>&1
 if !ERRORLEVEL! NEQ 0 (

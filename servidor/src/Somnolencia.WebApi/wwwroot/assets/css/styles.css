@@ -10,7 +10,13 @@
   --bg-surface-subtle: #EDEFF0;
   --border-color: #D3D9DC;
   --text-main: #242D32;
-  --text-muted: #5D6B72;
+  --text-muted: #526066;
+  --bs-body-color: #242D32;
+  --bs-secondary-color: #526066;
+  --bs-emphasis-color: #161C1F;
+  --bs-border-color: #D3D9DC;
+  --bs-list-group-color: #242D32;
+  --bs-list-group-border-color: #D3D9DC;
   --primary-accent: #2F6B87;
   --primary-hover: #24556C;
   --secondary-accent: #5C8B7D;
@@ -27,7 +33,14 @@
   --bg-surface-subtle: #354047;
   --border-color: #424F56;
   --text-main: #EDEFF0;
-  --text-muted: #A7B0B4;
+  --text-muted: #C5CFD4;
+  --bs-body-color: #EDEFF0;
+  --bs-secondary-color: #C5CFD4;
+  --bs-emphasis-color: #FFFFFF;
+  --bs-border-color: #424F56;
+  --bs-list-group-color: #EDEFF0;
+  --bs-list-group-border-color: #424F56;
+  --bs-tertiary-bg: #354047;
   --primary-accent: #5C8B7D;
   --primary-hover: #6D9E8F;
   --secondary-accent: #2F6B87;
@@ -36,6 +49,44 @@
   --warning-accent: #E59819;
   --success-accent: #68BA7F;
   --focus-ring: rgba(92, 139, 125, 0.55);
+}
+
+[data-contrast="high"][data-theme="dark"] {
+  --bg-app: #0F1316;
+  --bg-surface: #181E22;
+  --bg-surface-subtle: #242D33;
+  --border-color: #7A8B94;
+  --text-main: #FFFFFF;
+  --text-muted: #E2E8EC;
+  --bs-body-color: #FFFFFF;
+  --bs-secondary-color: #E2E8EC;
+  --bs-emphasis-color: #FFFFFF;
+  --bs-list-group-color: #FFFFFF;
+}
+
+[data-contrast="high"][data-theme="light"] {
+  --bg-app: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --bg-surface-subtle: #F0F3F4;
+  --border-color: #354047;
+  --text-main: #000000;
+  --text-muted: #222222;
+  --bs-body-color: #000000;
+  --bs-secondary-color: #222222;
+  --bs-emphasis-color: #000000;
+  --bs-list-group-color: #000000;
+}
+
+[data-contrast="high"] :focus-visible {
+  outline: 3px solid var(--primary-accent);
+  outline-offset: 2px;
+}
+
+[data-reduced-motion="true"],
+[data-reduced-motion="true"] * {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
 }
 
 * {
@@ -80,6 +131,9 @@ body {
 
 .app-sidebar {
   width: 260px;
+  height: 100vh;
+  position: sticky;
+  top: 0;
   background-color: var(--bg-surface);
   border-right: 1px solid var(--border-color);
   display: flex;
@@ -188,6 +242,8 @@ body {
 .sidebar-footer {
   padding: 14px 16px;
   border-top: 1px solid var(--border-color);
+  flex-shrink: 0;
+  background-color: var(--bg-surface);
 }
 
 .app-main {
@@ -498,6 +554,77 @@ body {
 .status-warn { background-color: var(--warning-accent); }
 .status-danger { background-color: var(--danger-accent); }
 
+.text-muted {
+  color: var(--text-muted) !important;
+}
+
+.form-label,
+.form-check-label {
+  color: var(--text-main) !important;
+}
+
+.list-group-item {
+  color: var(--text-main) !important;
+  border-color: var(--border-color) !important;
+  background-color: transparent !important;
+}
+
+.form-select,
+.form-control {
+  background-color: var(--bg-surface-subtle) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-color) !important;
+}
+
+.form-control::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 0.85;
+}
+
+.form-select:focus,
+.form-control:focus {
+  background-color: var(--bg-surface-subtle) !important;
+  color: var(--text-main) !important;
+  border-color: var(--primary-accent) !important;
+  box-shadow: 0 0 0 0.2rem var(--focus-ring);
+}
+
+.offcanvas-custom {
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  border-left: 1px solid var(--border-color);
+}
+
+.offcanvas-custom .offcanvas-header {
+  border-bottom: 1px solid var(--border-color);
+}
+
+.config-section {
+  background-color: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 16px;
+}
+
+.config-section-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-option-group {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
 @media (max-width: 991px) {
   .btn-sidebar-toggle {
     display: inline-flex;
@@ -506,6 +633,7 @@ body {
     position: fixed;
     top: 0;
     bottom: 0;
+    height: 100vh;
     left: -260px;
   }
   .app-sidebar.show {

@@ -1,4 +1,4 @@
-import { getAuthHeaders, getSesion } from './app.js';
+import { getAuthHeaders, getSesion } from './app.js?v=6';
 
 const tablaAuditLogs = document.getElementById('tablaAuditLogs');
 const valAccuracy = document.getElementById('valAccuracy');

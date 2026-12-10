@@ -1,18 +1,30 @@
 import { FilesetResolver, FaceLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm';
-import { getAuthHeaders } from './app.js';
-import { cargarHistorialPersonal } from './historial.js';
+import { getAuthHeaders } from './app.js?v=6';
+import { cargarHistorialPersonal } from './historial.js?v=6';
 
 let sesionCamara = null;
 let faceLandmarker = null;
 let animationFrameId = null;
 let timerMonitoreo = null;
 const intervaloMs = 500;
+const toleranciaPerdidaRostroMs = 1200;
+const claveTipoAlarmaStorage = 'somnolencia_tipo_alarma';
 
 let earPromedioActual = 0.25;
 let marActual = 0.10;
 let closedScore = 0;
+let duracionCierreLocalMs = 0;
 let duracionBostezoMs = 0;
 let rostroDetectado = false;
+let ultimoRostroDetectadoMs = 0;
+let enviandoEvaluacion = false;
+
+let audioCtx = null;
+let alarmaActiva = false;
+let modoPruebaAlarma = false;
+let timerAlarma = null;
+let timerFinPrueba = null;
+let nodosAlarmaContinua = null;
 
 const indicesOjoIzq = [33, 133, 159, 145, 158, 153];
 const indicesOjoDer = [362, 263, 386, 374, 385, 380];
@@ -29,7 +41,13 @@ const btnDetener = document.getElementById('btnDetener');
 const btnCalibrar = document.getElementById('btnCalibrar');
 const selectCamara = document.getElementById('selectCamara');
 const chkVisionNocturna = document.getElementById('chkVisionNocturna');
-const chkAlarmaSonora = document.getElementById('chkAlarmaSonora');
+const chkAlarmaSonoraConfig = document.getElementById('chkAlarmaSonoraConfig');
+const selectTipoAlarma = document.getElementById('selectTipoAlarma');
+const sliderVolumenAlarma = document.getElementById('sliderVolumenAlarma');
+const txtVolumenAlarma = document.getElementById('txtVolumenAlarma');
+const btnProbarAlarma = document.getElementById('btnProbarAlarma');
+const claveVolumenAlarmaStorage = 'somnolencia_volumen_alarma';
+const claveAlarmaActivaStorage = 'somnolencia_alarma_activa';
 const sliderSensibilidad = document.getElementById('sliderSensibilidad');
 const txtSensibilidadValor = document.getElementById('txtSensibilidadValor');
 
@@ -45,6 +63,187 @@ const badgeConexion = document.getElementById('badgeConexion');
 
 export function setSesionCamara(sesion) {
   sesionCamara = sesion;
+}
+
+function asegurarAudioContext() {
+  try {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  } catch {}
+}
+
+function obtenerFactorVolumen() {
+  const pct = sliderVolumenAlarma ? parseFloat(sliderVolumenAlarma.value) : 75;
+  return Math.max(0.05, Math.min(1.0, (Number.isNaN(pct) ? 75 : pct) / 100)) * 0.35;
+}
+
+function emitirTono(frecuenciaHz, duracionMs, retrasoSegundos = 0, multiplicador = 1.0, tipo = 'sawtooth') {
+  if (!audioCtx) return;
+  try {
+    const volumen = Math.max(0.03, Math.min(0.45, obtenerFactorVolumen() * multiplicador));
+    const inicio = audioCtx.currentTime + retrasoSegundos;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = tipo;
+    osc.frequency.setValueAtTime(frecuenciaHz, inicio);
+    gain.gain.setValueAtTime(0.001, inicio);
+    gain.gain.exponentialRampToValueAtTime(volumen, inicio + 0.015);
+    gain.gain.setValueAtTime(volumen, inicio + (duracionMs / 1000) - 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, inicio + (duracionMs / 1000));
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(inicio);
+    osc.stop(inicio + (duracionMs / 1000) + 0.01);
+  } catch {}
+}
+
+function detenerNodosAlarmaContinua() {
+  if (!nodosAlarmaContinua) return;
+  try {
+    nodosAlarmaContinua.osc.stop();
+    nodosAlarmaContinua.lfo.stop();
+    nodosAlarmaContinua.osc.disconnect();
+    nodosAlarmaContinua.lfo.disconnect();
+    nodosAlarmaContinua.gain.disconnect();
+  } catch {}
+  nodosAlarmaContinua = null;
+}
+
+function detenerAlarma() {
+  alarmaActiva = false;
+  modoPruebaAlarma = false;
+  if (timerAlarma) {
+    clearInterval(timerAlarma);
+    timerAlarma = null;
+  }
+  if (timerFinPrueba) {
+    clearTimeout(timerFinPrueba);
+    timerFinPrueba = null;
+  }
+  detenerNodosAlarmaContinua();
+}
+
+function iniciarAlarmaContinua() {
+  if (!audioCtx) return;
+  detenerNodosAlarmaContinua();
+  try {
+    const osc = audioCtx.createOscillator();
+    const lfo = audioCtx.createOscillator();
+    const lfoGain = audioCtx.createGain();
+    const gain = audioCtx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(850, audioCtx.currentTime);
+
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(3.0, audioCtx.currentTime);
+    lfoGain.gain.setValueAtTime(100, audioCtx.currentTime);
+
+    gain.gain.setValueAtTime(obtenerFactorVolumen(), audioCtx.currentTime);
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start();
+    lfo.start();
+    nodosAlarmaContinua = { osc, lfo, gain };
+  } catch {}
+}
+
+function activarPatronAlarma() {
+  asegurarAudioContext();
+  if (!audioCtx) return;
+
+  const tipo = selectTipoAlarma?.value || 'pulsos_medios';
+
+  if (tipo === 'continua') {
+    iniciarAlarmaContinua();
+    return;
+  }
+
+  const ejecutarCiclo = () => {
+    if (!alarmaActiva) return;
+    if (tipo === 'pulsos_rapidos') {
+      emitirTono(880, 120, 0, 1.0);
+    } else if (tipo === 'pulsos_lentos') {
+      emitirTono(740, 280, 0, 1.1);
+    } else if (tipo === 'doble_tic') {
+      emitirTono(880, 110, 0, 1.0);
+      emitirTono(980, 110, 0.23, 1.0);
+    } else {
+      emitirTono(820, 200, 0, 1.0);
+    }
+  };
+
+  let intervaloCiclo = 500;
+  if (tipo === 'pulsos_rapidos') intervaloCiclo = 250;
+  else if (tipo === 'pulsos_lentos') intervaloCiclo = 1000;
+  else if (tipo === 'doble_tic') intervaloCiclo = 900;
+
+  ejecutarCiclo();
+  timerAlarma = setInterval(ejecutarCiclo, intervaloCiclo);
+}
+
+function estaAlarmaHabilitada() {
+  return chkAlarmaSonoraConfig ? chkAlarmaSonoraConfig.checked : true;
+}
+
+function iniciarAlarma() {
+  if (!estaAlarmaHabilitada()) {
+    detenerAlarma();
+    return;
+  }
+  if (timerFinPrueba) {
+    clearTimeout(timerFinPrueba);
+    timerFinPrueba = null;
+  }
+  modoPruebaAlarma = false;
+
+  if (alarmaActiva) return;
+  alarmaActiva = true;
+  activarPatronAlarma();
+}
+
+function reinicializarAlarmaSiActiva() {
+  if (!alarmaActiva) return;
+  const eraPrueba = modoPruebaAlarma;
+  detenerAlarma();
+  if (!estaAlarmaHabilitada()) return;
+  alarmaActiva = true;
+  modoPruebaAlarma = eraPrueba;
+  activarPatronAlarma();
+  if (eraPrueba) {
+    timerFinPrueba = setTimeout(() => {
+      if (modoPruebaAlarma) detenerAlarma();
+    }, 1800);
+  }
+}
+
+function sincronizarEstadoAlarma(activa) {
+  if (chkAlarmaSonoraConfig) chkAlarmaSonoraConfig.checked = activa;
+  localStorage.setItem(claveAlarmaActivaStorage, String(activa));
+  if (!activa) {
+    detenerAlarma();
+  }
+}
+
+function probarAlarma() {
+  asegurarAudioContext();
+  detenerAlarma();
+  sincronizarEstadoAlarma(true);
+  alarmaActiva = true;
+  modoPruebaAlarma = true;
+  activarPatronAlarma();
+  timerFinPrueba = setTimeout(() => {
+    if (modoPruebaAlarma) detenerAlarma();
+  }, 1800);
 }
 
 function distancia(p1, p2) {
@@ -122,7 +321,7 @@ async function inicializarMediaPipe() {
       });
     }
     badgeConexion.className = 'status-indicator status-ok';
-  } catch (e) {
+  } catch {
     badgeConexion.className = 'status-indicator status-danger';
   }
 }
@@ -133,10 +332,19 @@ function bucleSeguimiento() {
     canvasOverlay.height = video.videoHeight;
     ctxOverlay.clearRect(0, 0, canvasOverlay.width, canvasOverlay.height);
 
-    const resultado = faceLandmarker.detectForVideo(video, performance.now());
+    const ahora = performance.now();
+    const resultado = faceLandmarker.detectForVideo(video, ahora);
 
     if (resultado.faceLandmarks && resultado.faceLandmarks.length > 0) {
       rostroDetectado = true;
+      ultimoRostroDetectadoMs = ahora;
+
+      if (txtEstadoBanner.textContent === 'Buscando rostro del conductor...' || txtEstadoBanner.textContent === 'Listo para Iniciar') {
+        bannerAlerta.className = 'alert alert-secondary d-flex align-items-center gap-2 mb-0 py-2';
+        txtEstadoBanner.textContent = 'Conducción Segura en Ruta';
+        txtDetalleBanner.textContent = 'Rostro detectado. Monitoreo continuo activo.';
+      }
+
       const lm = resultado.faceLandmarks[0];
       const vw = video.videoWidth;
       const vh = video.videoHeight;
@@ -178,33 +386,23 @@ function bucleSeguimiento() {
 
       ctxCaptura.filter = chkVisionNocturna.checked ? 'brightness(1.35) contrast(1.2)' : 'none';
       ctxCaptura.drawImage(video, cajaRostro.sx, cajaRostro.sy, cajaRostro.sw, cajaRostro.sh, 0, 0, canvasCaptura.width, canvasCaptura.height);
-    } else {
+    } else if (ahora - ultimoRostroDetectadoMs > toleranciaPerdidaRostroMs) {
       rostroDetectado = false;
     }
   }
   animationFrameId = requestAnimationFrame(bucleSeguimiento);
 }
 
-function reproducirAlarma() {
-  if (!chkAlarmaSonora.checked) return;
-  try {
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(800, audioCtx.currentTime);
-    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.35);
-  } catch {}
-}
-
 async function enviarEvaluacionFotograma() {
   if (!video.videoWidth || !video.videoHeight || !sesionCamara) return;
 
-  if (!rostroDetectado && faceLandmarker) {
+  if (!rostroDetectado) {
+    duracionCierreLocalMs = 0;
+    duracionBostezoMs = 0;
+    valDuracionSueno.textContent = '0 ms';
+    valDuracionBostezo.textContent = '0 ms';
+    if (!modoPruebaAlarma) detenerAlarma();
+
     bannerAlerta.className = 'alert alert-warning d-flex align-items-center gap-2 mb-0 py-2';
     txtEstadoBanner.textContent = 'Buscando rostro del conductor...';
     txtDetalleBanner.textContent = 'Ubíquese frente a la cámara con iluminación adecuada.';
@@ -221,16 +419,41 @@ async function enviarEvaluacionFotograma() {
     closedScore = Math.max(0, closedScore - 2);
   }
 
-  if (bostezoActivo) {
-    duracionBostezoMs += intervaloMs;
-  } else {
-    duracionBostezoMs = 0;
-  }
+  duracionCierreLocalMs = ojosCerrados ? duracionCierreLocalMs + intervaloMs : 0;
+  duracionBostezoMs = bostezoActivo ? duracionBostezoMs + intervaloMs : 0;
 
   valScoreActual.textContent = closedScore;
+  valDuracionSueno.textContent = `${duracionCierreLocalMs} ms`;
   valDuracionBostezo.textContent = `${duracionBostezoMs} ms`;
 
-  const estadoParpado = (ojosCerrados || duracionBostezoMs >= 2000)
+  const cierreCritico = duracionCierreLocalMs >= 1500;
+  const bostezoCritico = duracionBostezoMs >= 2000;
+  const alertaCritica = cierreCritico || bostezoCritico;
+
+  if (alertaCritica) {
+    bannerAlerta.className = 'alert alert-danger d-flex align-items-center gap-2 mb-0 py-2';
+    const motivos = [];
+    if (cierreCritico) motivos.push(`Cierre ocular continuo (${duracionCierreLocalMs} ms)`);
+    if (bostezoCritico) motivos.push(`Bostezo prolongado (${duracionBostezoMs} ms)`);
+    txtEstadoBanner.textContent = 'Alerta Crítica de Somnolencia';
+    txtDetalleBanner.textContent = `${motivos.join(' y ')}. EAR: ${earPromedioActual.toFixed(2)} | MAR: ${marActual.toFixed(2)}`;
+    iniciarAlarma();
+  } else if (ojosCerrados || bostezoActivo) {
+    if (!modoPruebaAlarma) detenerAlarma();
+    bannerAlerta.className = 'alert alert-warning d-flex align-items-center gap-2 mb-0 py-2';
+    txtEstadoBanner.textContent = 'Precaución: Fatiga incipiente';
+    txtDetalleBanner.textContent = `Cierre: ${duracionCierreLocalMs} ms | Bostezo: ${duracionBostezoMs} ms | EAR: ${earPromedioActual.toFixed(2)} | MAR: ${marActual.toFixed(2)}`;
+  } else {
+    if (!modoPruebaAlarma) detenerAlarma();
+    bannerAlerta.className = 'alert alert-secondary d-flex align-items-center gap-2 mb-0 py-2';
+    txtEstadoBanner.textContent = 'Conducción Segura en Ruta';
+    txtDetalleBanner.textContent = `Monitoreo continuo activo. EAR: ${earPromedioActual.toFixed(2)} | MAR: ${marActual.toFixed(2)}`;
+  }
+
+  if (enviandoEvaluacion) return;
+  enviandoEvaluacion = true;
+
+  const estadoParpado = (ojosCerrados || bostezoCritico)
     ? 'CERRADO_PARPADO'
     : 'ABIERTO_PARPADO';
 
@@ -259,21 +482,22 @@ async function enviarEvaluacionFotograma() {
 
     const data = await resp.json();
     const info = data.datos;
+    if (!info) return;
 
-    valDuracionSueno.textContent = `${info.duracionCierreMs} ms`;
-
-    if (info.duracionCierreMs >= 1500 || duracionBostezoMs >= 2000) {
-      bannerAlerta.className = 'alert alert-danger d-flex align-items-center gap-2 mb-0 py-2';
-      txtEstadoBanner.textContent = `Alerta Crítica: ${info.nivelSeveridad}`;
-      txtDetalleBanner.textContent = info.diagnosticoGoogleAI || 'Peligro inminente de somnolencia al volante detectado.';
-      reproducirAlarma();
-      cargarHistorialPersonal();
-    } else {
-      bannerAlerta.className = 'alert alert-secondary d-flex align-items-center gap-2 mb-0 py-2';
-      txtEstadoBanner.textContent = 'Conducción Segura en Ruta';
-      txtDetalleBanner.textContent = `Monitoreo continuo activo. EAR: ${earPromedioActual.toFixed(2)} | MAR: ${marActual.toFixed(2)}`;
+    if (ojosCerrados && info.duracionCierreMs > duracionCierreLocalMs) {
+      valDuracionSueno.textContent = `${info.duracionCierreMs} ms`;
     }
-  } catch {}
+
+    if (alertaCritica) {
+      if (info.diagnosticoGoogleAI) {
+        txtDetalleBanner.textContent = info.diagnosticoGoogleAI;
+      }
+      cargarHistorialPersonal();
+    }
+  } catch {
+  } finally {
+    enviandoEvaluacion = false;
+  }
 }
 
 async function listarCamaras() {
@@ -292,6 +516,50 @@ async function listarCamaras() {
 }
 
 export function initCamara() {
+  const alarmaGuardada = localStorage.getItem(claveAlarmaActivaStorage);
+  if (alarmaGuardada !== null) {
+    sincronizarEstadoAlarma(alarmaGuardada === 'true');
+  }
+
+  if (selectTipoAlarma) {
+    const guardado = localStorage.getItem(claveTipoAlarmaStorage);
+    if (guardado && [...selectTipoAlarma.options].some(o => o.value === guardado)) {
+      selectTipoAlarma.value = guardado;
+    }
+    selectTipoAlarma.addEventListener('change', () => {
+      asegurarAudioContext();
+      localStorage.setItem(claveTipoAlarmaStorage, selectTipoAlarma.value);
+      reinicializarAlarmaSiActiva();
+    });
+  }
+
+  if (sliderVolumenAlarma) {
+    const volGuardado = localStorage.getItem(claveVolumenAlarmaStorage);
+    if (volGuardado && !Number.isNaN(Number(volGuardado))) {
+      sliderVolumenAlarma.value = volGuardado;
+    }
+    if (txtVolumenAlarma) txtVolumenAlarma.textContent = `${sliderVolumenAlarma.value}%`;
+
+    sliderVolumenAlarma.addEventListener('input', () => {
+      localStorage.setItem(claveVolumenAlarmaStorage, sliderVolumenAlarma.value);
+      if (txtVolumenAlarma) txtVolumenAlarma.textContent = `${sliderVolumenAlarma.value}%`;
+      if (nodosAlarmaContinua?.gain && audioCtx) {
+        nodosAlarmaContinua.gain.gain.setValueAtTime(obtenerFactorVolumen(), audioCtx.currentTime);
+      }
+    });
+  }
+
+  if (btnProbarAlarma) {
+    btnProbarAlarma.addEventListener('click', probarAlarma);
+  }
+
+  if (chkAlarmaSonoraConfig) {
+    chkAlarmaSonoraConfig.addEventListener('change', () => {
+      asegurarAudioContext();
+      sincronizarEstadoAlarma(chkAlarmaSonoraConfig.checked);
+    });
+  }
+
   chkVisionNocturna.addEventListener('change', () => {
     video.classList.toggle('night-mode-filter', chkVisionNocturna.checked);
   });
@@ -312,6 +580,7 @@ export function initCamara() {
   });
 
   btnIniciar.addEventListener('click', async () => {
+    asegurarAudioContext();
     try {
       if (video.srcObject) {
         video.srcObject.getTracks().forEach(t => t.stop());
@@ -326,12 +595,14 @@ export function initCamara() {
       await video.play();
       await listarCamaras();
 
+      ultimoRostroDetectadoMs = performance.now();
       btnIniciar.disabled = true;
       btnDetener.disabled = false;
       btnCalibrar.disabled = false;
 
       await inicializarMediaPipe();
       bucleSeguimiento();
+      clearInterval(timerMonitoreo);
       timerMonitoreo = setInterval(enviarEvaluacionFotograma, intervaloMs);
     } catch {
       bannerAlerta.className = 'alert alert-danger d-flex align-items-center gap-2 mb-0 py-2';
@@ -351,6 +622,18 @@ export function detenerCamara() {
   if (video.srcObject) {
     video.srcObject.getTracks().forEach(t => t.stop());
   }
+  detenerAlarma();
+  duracionCierreLocalMs = 0;
+  duracionBostezoMs = 0;
+  closedScore = 0;
+  rostroDetectado = false;
+  ultimoRostroDetectadoMs = 0;
+  enviandoEvaluacion = false;
+
+  valDuracionSueno.textContent = '0 ms';
+  valDuracionBostezo.textContent = '0 ms';
+  valScoreActual.textContent = '0';
+
   ctxOverlay.clearRect(0, 0, canvasOverlay.width, canvasOverlay.height);
   btnIniciar.disabled = false;
   btnDetener.disabled = true;

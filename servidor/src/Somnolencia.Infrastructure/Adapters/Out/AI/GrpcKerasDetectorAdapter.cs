@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Google.Protobuf;
@@ -8,6 +9,7 @@ namespace Somnolencia.Infrastructure.Adapters.Out.AI;
 
 public sealed class GrpcKerasDetectorAdapter : IDetectorOcularPort
 {
+    private static DateTime _grpcReintentarDespuesUtc = DateTime.MinValue;
     private readonly OcularClassifier.OcularClassifierClient _grpcClient;
 
     public GrpcKerasDetectorAdapter(OcularClassifier.OcularClassifierClient grpcClient)
@@ -19,20 +21,34 @@ public sealed class GrpcKerasDetectorAdapter : IDetectorOcularPort
         byte[] imagenBytes,
         CancellationToken cancellationToken = default)
     {
-        var request = new FotogramaRequest
+        if (DateTime.UtcNow < _grpcReintentarDespuesUtc)
         {
-            ImagenBytes = ByteString.CopyFrom(imagenBytes)
-        };
+            return new ResultadoInferenciaOcular("FALLBACK_LOCAL", 0.0, false);
+        }
 
-        var reply = await _grpcClient.ClasificarEstadoOcularAsync(
-            request,
-            cancellationToken: cancellationToken
-        );
+        try
+        {
+            var request = new FotogramaRequest
+            {
+                ImagenBytes = ByteString.CopyFrom(imagenBytes)
+            };
 
-        return new ResultadoInferenciaOcular(
-            reply.EstadoOcular,
-            reply.Confianza,
-            reply.OjosCerrados
-        );
+            var reply = await _grpcClient.ClasificarEstadoOcularAsync(
+                request,
+                deadline: DateTime.UtcNow.AddSeconds(2),
+                cancellationToken: cancellationToken
+            );
+
+            return new ResultadoInferenciaOcular(
+                reply.EstadoOcular,
+                reply.Confianza,
+                reply.OjosCerrados
+            );
+        }
+        catch
+        {
+            _grpcReintentarDespuesUtc = DateTime.UtcNow.AddSeconds(15);
+            return new ResultadoInferenciaOcular("FALLBACK_LOCAL", 0.0, false);
+        }
     }
 }

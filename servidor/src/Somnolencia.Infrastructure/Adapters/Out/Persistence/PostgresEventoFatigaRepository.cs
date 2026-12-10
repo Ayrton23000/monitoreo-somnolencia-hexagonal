@@ -228,11 +228,58 @@ public sealed class PostgresEventoFatigaRepository : IEventoFatigaRepositoryPort
         string username,
         CancellationToken cancellationToken = default)
     {
+        var usernameNormalizado = (username ?? string.Empty).Trim().ToLowerInvariant();
         return await _dbContext.Usuarios
             .AsNoTracking()
-            .Where(u => u.Username == username)
-            .Select(u => new Usuario(u.Id, u.Username, u.NombreCompleto, u.PasswordHash, u.Rol))
+            .Where(u => u.Username.ToLower() == usernameNormalizado)
+            .Select(u => new Usuario(u.Id, u.Username, u.NombreCompleto, u.Cedula, u.PasswordHash, u.Rol))
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<Usuario?> ObtenerUsuarioPorIdAsync(
+        Guid usuarioId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Usuarios
+            .AsNoTracking()
+            .Where(u => u.Id == usuarioId)
+            .Select(u => new Usuario(u.Id, u.Username, u.NombreCompleto, u.Cedula, u.PasswordHash, u.Rol))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<bool> ExisteCedulaEnOtroUsuarioAsync(
+        string cedula,
+        Guid? excluirUsuarioId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var cedulaLimpia = (cedula ?? string.Empty).Trim();
+        return await _dbContext.Usuarios
+            .AsNoTracking()
+            .AnyAsync(u => u.Cedula == cedulaLimpia && (!excluirUsuarioId.HasValue || u.Id != excluirUsuarioId.Value), cancellationToken);
+    }
+
+    public async Task<bool> ActualizarCedulaUsuarioAsync(
+        Guid usuarioId,
+        string nuevaCedula,
+        string usuarioEjecutor,
+        string rolEjecutor,
+        CancellationToken cancellationToken = default)
+    {
+        var usuario = await _dbContext.Usuarios.FirstOrDefaultAsync(u => u.Id == usuarioId, cancellationToken);
+        if (usuario is null) return false;
+
+        usuario.ActualizarCedula(nuevaCedula.Trim());
+
+        var log = new AuditLog(
+            usuarioEjecutor,
+            rolEjecutor,
+            "ACTUALIZAR_CEDULA_PERFIL",
+            $"El usuario '{usuario.Username}' actualizó su número de cédula."
+        );
+
+        await _dbContext.AuditLogs.AddAsync(log, cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     public async Task<Usuario> CrearUsuarioAsync(

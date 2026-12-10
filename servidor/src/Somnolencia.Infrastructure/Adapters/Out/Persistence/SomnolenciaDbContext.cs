@@ -56,6 +56,7 @@ public sealed class SomnolenciaDbContext : DbContext
             entity.HasKey(u => u.Id);
             entity.Property(u => u.Username).IsRequired().HasMaxLength(60);
             entity.Property(u => u.NombreCompleto).IsRequired().HasMaxLength(150);
+            entity.Property(u => u.Cedula).IsRequired().HasMaxLength(10).HasDefaultValue(string.Empty);
             entity.Property(u => u.PasswordHash).IsRequired();
             entity.Property(u => u.Rol).IsRequired().HasMaxLength(30);
             entity.HasIndex(u => u.Username).IsUnique();

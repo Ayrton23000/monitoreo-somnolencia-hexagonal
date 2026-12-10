@@ -23,5 +23,8 @@ public interface IEventoFatigaRepositoryPort
     Task<DashboardAdminDto> ObtenerEstadisticasDashboardAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AuditLogDto>> ObtenerAuditLogsAsync(CancellationToken cancellationToken = default);
     Task<Usuario?> ObtenerUsuarioPorUsernameAsync(string username, CancellationToken cancellationToken = default);
+    Task<Usuario?> ObtenerUsuarioPorIdAsync(Guid usuarioId, CancellationToken cancellationToken = default);
+    Task<bool> ExisteCedulaEnOtroUsuarioAsync(string cedula, Guid? excluirUsuarioId = null, CancellationToken cancellationToken = default);
+    Task<bool> ActualizarCedulaUsuarioAsync(Guid usuarioId, string nuevaCedula, string usuarioEjecutor, string rolEjecutor, CancellationToken cancellationToken = default);
     Task<Usuario> CrearUsuarioAsync(Usuario nuevoUsuario, string usuarioAdmin, CancellationToken cancellationToken = default);
 }

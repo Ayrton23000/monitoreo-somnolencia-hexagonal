@@ -29,6 +29,8 @@ public static class InyectorDependencias
     {
         services.AddAutoMapper(cfg => cfg.AddProfile<SomnolenciaMappingProfile>());
         services.AddScoped<IValidator<TelemetriaOcularEntradaDto>, TelemetriaOcularValidator>();
+        services.AddScoped<IValidator<CrearUsuarioDto>, CrearUsuarioValidator>();
+        services.AddScoped<IValidator<ActualizarCedulaDto>, ActualizarCedulaValidator>();
 
         services.AddSingleton<IMetricasConsumoPort, InMemoryMetricasConsumoAdapter>();
         services.AddScoped<ISaludSistemaPort, SaludSistemaAdapter>();

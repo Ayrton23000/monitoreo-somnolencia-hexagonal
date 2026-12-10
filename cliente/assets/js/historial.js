@@ -1,5 +1,5 @@
-import { getAuthHeaders, getSesion } from './app.js';
-import { cargarDashboardAdmin } from './dashboard.js';
+import { getAuthHeaders, getSesion } from './app.js?v=6';
+import { cargarDashboardAdmin } from './dashboard.js?v=6';
 
 const tablaPersonal = document.getElementById('tablaHistorialPersonal');
 const tablaGlobal = document.getElementById('tablaHistorialGlobal');

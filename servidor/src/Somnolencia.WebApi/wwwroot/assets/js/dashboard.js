@@ -1,13 +1,20 @@
-import { getAuthHeaders, getSesion } from './app.js';
+import { getAuthHeaders, getSesion } from './app.js?v=6';
 
 let chartHoraInstance = null;
 let chartTrabajadorInstance = null;
+let ultimosDatosDashboard = null;
 
 const kpiTotalMicrosuenos = document.getElementById('kpiTotalMicrosuenos');
 const kpiTrabajadorCritico = document.getElementById('kpiTrabajadorCritico');
 const kpiDetalleTrabajador = document.getElementById('kpiDetalleTrabajador');
 const kpiFranjaCritica = document.getElementById('kpiFranjaCritica');
 const tablaRankingTrabajadores = document.getElementById('tablaRankingTrabajadores');
+
+window.addEventListener('somnolencia:themechange', () => {
+  if (ultimosDatosDashboard) {
+    renderizarGraficas(ultimosDatosDashboard.somnolenciaPorHora, ultimosDatosDashboard.promedioPorTrabajador);
+  }
+});
 
 export async function cargarDashboardAdmin() {
   const sesion = getSesion();
@@ -20,6 +27,7 @@ export async function cargarDashboardAdmin() {
     if (!resp.ok) return;
 
     const data = await resp.json();
+    ultimosDatosDashboard = data;
 
     kpiTotalMicrosuenos.textContent = data.totalMicrosuenosRegistrados;
     kpiTrabajadorCritico.textContent = data.trabajadorConMasSomnolencia || 'Sin incidentes';
@@ -48,8 +56,8 @@ function renderizarGraficas(datosHora, datosTrabajador) {
   if (!canvasHora || !canvasTrabajador || typeof Chart === 'undefined') return;
 
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  const textColor = isDark ? '#EDEFF0' : '#354047';
-  const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
+  const textColor = isDark ? '#EDEFF0' : '#242D32';
+  const gridColor = isDark ? 'rgba(237, 239, 240, 0.14)' : 'rgba(36, 45, 50, 0.12)';
 
   if (chartHoraInstance) chartHoraInstance.destroy();
   chartHoraInstance = new Chart(canvasHora.getContext('2d'), {

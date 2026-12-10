@@ -1,12 +1,15 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="dark">
+<html lang="es" data-theme="dark" data-bs-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sistema de Monitoreo de Somnolencia y Fatiga Ocular</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/img/favicon.png?v=6">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=6">
+  <link rel="shortcut icon" href="/favicon.ico?v=6">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/styles.css?v=6">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -70,6 +73,10 @@
           <i class="bi bi-clock-history" aria-hidden="true"></i>
           <span class="link-text">Mi Historial</span>
         </button>
+        <button type="button" class="sidebar-link" data-view="vista-mi-perfil">
+          <i class="bi bi-person-vcard" aria-hidden="true"></i>
+          <span class="link-text">Mi Perfil</span>
+        </button>
 
         <div class="admin-only d-none">
           <div class="nav-section-title">Administración de Flota</div>
@@ -117,10 +124,6 @@
           <h2 id="headerTitle" class="header-title">Cabina en Vivo</h2>
         </div>
         <div class="header-right">
-          <button type="button" id="themeToggleBtn" class="theme-toggle-btn" aria-label="Cambiar tema de color">
-            <i id="themeIcon" class="bi bi-sun" aria-hidden="true"></i>
-            <span id="themeLabel" class="d-none d-sm-inline">Modo Claro</span>
-          </button>
           <div class="user-badge" aria-label="Usuario actual">
             <span id="badgeConexion" class="status-indicator status-ok" title="Servicio de IA activo"></span>
             <i class="bi bi-person-circle" aria-hidden="true"></i>
@@ -129,6 +132,10 @@
               <span id="userRolTxt" class="badge bg-secondary ms-1 small">Rol</span>
             </div>
           </div>
+          <button type="button" id="btnConfiguracion" class="theme-toggle-btn" data-bs-toggle="offcanvas" data-bs-target="#panelConfiguracion" aria-controls="panelConfiguracion" aria-label="Abrir configuración del sistema">
+            <i class="bi bi-gear-fill" aria-hidden="true"></i>
+            <span class="d-none d-sm-inline">Configuración</span>
+          </button>
         </div>
       </header>
 
@@ -155,7 +162,7 @@
                 <div class="card-custom-body">
                   <div class="row g-2 mb-3">
                     <div class="col-sm-6">
-                      <label for="selectCamara" class="form-label small text-muted">Dispositivo de Video</label>
+                      <label for="selectCamara" class="form-label small mb-1">Dispositivo de Video</label>
                       <select id="selectCamara" class="form-select form-select-sm">
                         <option value="">Cámara Frontal Predeterminada</option>
                       </select>
@@ -164,10 +171,6 @@
                       <div class="form-check form-switch">
                         <input class="form-check-input" type="checkbox" id="chkVisionNocturna" checked>
                         <label class="form-check-label small" for="chkVisionNocturna">Visión Nocturna</label>
-                      </div>
-                      <div class="form-check form-switch">
-                        <input class="form-check-input" type="checkbox" id="chkAlarmaSonora" checked>
-                        <label class="form-check-label small" for="chkAlarmaSonora">Alarma Sonora</label>
                       </div>
                     </div>
                   </div>
@@ -179,7 +182,7 @@
 
                   <div class="mt-3">
                     <div class="d-flex justify-content-between align-items-center mb-1">
-                      <label for="sliderSensibilidad" class="small text-muted">Sensibilidad de Cierre Ocular (Umbral EAR):</label>
+                      <label for="sliderSensibilidad" class="small form-label mb-0">Sensibilidad de Cierre Ocular (Umbral EAR):</label>
                       <span id="txtSensibilidadValor" class="fw-bold small">0.19</span>
                     </div>
                     <input type="range" class="form-range" id="sliderSensibilidad" min="0.10" max="0.32" step="0.01" value="0.19">
@@ -280,6 +283,54 @@
           </div>
         </section>
 
+        <section id="vista-mi-perfil" class="menu-view" aria-hidden="true">
+          <div class="row g-4">
+            <div class="col-lg-6">
+              <div class="card-custom h-100">
+                <div class="card-custom-header">
+                  <h3>Información de Mi Cuenta</h3>
+                  <span id="perfilRol" class="badge bg-secondary small">Rol</span>
+                </div>
+                <div class="card-custom-body">
+                  <div class="mb-3">
+                    <span class="small text-muted d-block">Usuario (Login)</span>
+                    <strong id="perfilUsername" class="fs-6">-</strong>
+                  </div>
+                  <div class="mb-3">
+                    <span class="small text-muted d-block">Nombre Completo</span>
+                    <strong id="perfilNombreCompleto" class="fs-6">-</strong>
+                  </div>
+                  <div class="mb-0">
+                    <span class="small text-muted d-block">Cédula Registrada Actual</span>
+                    <strong id="perfilCedulaActual" class="fs-5 text-primary">-</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <div class="card-custom h-100">
+                <div class="card-custom-header">
+                  <h3>Actualizar Mi Cédula</h3>
+                </div>
+                <div class="card-custom-body">
+                  <form id="formMiCedula">
+                    <div class="mb-3">
+                      <label for="inputMiCedula" class="form-label small fw-semibold">Número de Cédula</label>
+                      <input type="text" id="inputMiCedula" class="form-control" inputmode="numeric" minlength="10" maxlength="10" pattern="[0-9]{10}" placeholder="Ej: 0701234567" required>
+                      <div class="form-text text-muted">Debe contener exactamente 10 dígitos numéricos.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary-custom w-100 fw-semibold">
+                      <i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Guardar Nueva Cédula
+                    </button>
+                    <div id="alertaMiPerfil" class="mt-3 d-none" role="alert"></div>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section id="vista-dashboard" class="menu-view" aria-hidden="true">
           <div class="row g-3 mb-4">
             <div class="col-md-4">
@@ -362,15 +413,22 @@
                   <form id="formUsuario">
                     <div class="mb-3">
                       <label for="inputNuevoUser" class="form-label small fw-semibold">Nombre de Usuario (Login)</label>
-                      <input type="text" id="inputNuevoUser" class="form-control" placeholder="Ej: conductor4" required>
+                      <input type="text" id="inputNuevoUser" class="form-control" minlength="4" maxlength="30" placeholder="Ej: conductor4" required>
+                      <div class="form-text text-muted">Entre 4 y 30 caracteres (letras, números, punto o guion).</div>
                     </div>
                     <div class="mb-3">
                       <label for="inputNuevoNombre" class="form-label small fw-semibold">Nombre Completo del Trabajador</label>
-                      <input type="text" id="inputNuevoNombre" class="form-control" placeholder="Ej: Roberto Sánchez (Ruta Sierra)" required>
+                      <input type="text" id="inputNuevoNombre" class="form-control" minlength="5" maxlength="100" placeholder="Ej: Roberto Sánchez (Ruta Sierra)" required>
+                      <div class="form-text text-muted">Entre 5 y 100 caracteres.</div>
+                    </div>
+                    <div class="mb-3">
+                      <label for="inputNuevaCedula" class="form-label small fw-semibold">Cédula</label>
+                      <input type="text" id="inputNuevaCedula" class="form-control" inputmode="numeric" minlength="10" maxlength="10" pattern="[0-9]{10}" placeholder="Ej: 0704567890" required>
+                      <div class="form-text text-muted">Exactamente 10 dígitos numéricos.</div>
                     </div>
                     <div class="mb-3">
                       <label for="inputNuevoPass" class="form-label small fw-semibold">Contraseña Inicial</label>
-                      <input type="password" id="inputNuevoPass" class="form-control" placeholder="Contraseña segura" required>
+                      <input type="password" id="inputNuevoPass" class="form-control" minlength="6" maxlength="64" placeholder="Mínimo 6 caracteres" required>
                     </div>
                     <div class="mb-3">
                       <label for="selectNuevoRol" class="form-label small fw-semibold">Rol Asignado</label>
@@ -398,28 +456,28 @@
                     <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
                       <div>
                         <strong>admin</strong> (Administrador General)
-                        <div class="text-muted">Password: admin123</div>
+                        <div class="text-muted">Cédula: 0700000001 | Password: admin123</div>
                       </div>
                       <span class="badge bg-primary">Administrador</span>
                     </li>
                     <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
                       <div>
                         <strong>conductor1</strong> (Carlos Mendoza - Turno Nocturno)
-                        <div class="text-muted">Password: 123456</div>
+                        <div class="text-muted">Cédula: 0701111111 | Password: 123456</div>
                       </div>
                       <span class="badge bg-secondary">Conductor</span>
                     </li>
                     <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
                       <div>
                         <strong>conductor2</strong> (Diego Ordoñez - Ruta Costera)
-                        <div class="text-muted">Password: 123456</div>
+                        <div class="text-muted">Cédula: 0702222222 | Password: 123456</div>
                       </div>
                       <span class="badge bg-secondary">Conductor</span>
                     </li>
                     <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
                       <div>
                         <strong>conductor3</strong> (Mateo Sarmiento - Transporte Pesado)
-                        <div class="text-muted">Password: 123456</div>
+                        <div class="text-muted">Cédula: 0703333333 | Password: 123456</div>
                       </div>
                       <span class="badge bg-secondary">Conductor</span>
                     </li>
@@ -767,7 +825,88 @@
     </div>
   </div>
 
+  <div class="offcanvas offcanvas-end offcanvas-custom" tabindex="-1" id="panelConfiguracion" aria-labelledby="panelConfiguracionLabel">
+    <div class="offcanvas-header">
+      <h2 class="offcanvas-title fs-6 fw-bold d-flex align-items-center gap-2" id="panelConfiguracionLabel">
+        <i class="bi bi-gear-fill" aria-hidden="true"></i> Configuración del Sistema
+      </h2>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar panel de configuración"></button>
+    </div>
+    <div class="offcanvas-body">
+      <div class="config-section">
+        <div class="config-section-title">
+          <i class="bi bi-palette" aria-hidden="true"></i> Apariencia
+        </div>
+        <p class="small text-muted mb-2">Seleccione el tema visual de la plataforma.</p>
+        <div class="btn-option-group" role="group" aria-label="Selector de tema de color">
+          <button type="button" id="btnTemaClaro" class="btn btn-outline-custom btn-sm" aria-pressed="false">
+            <i class="bi bi-sun me-1" aria-hidden="true"></i> Modo Claro
+          </button>
+          <button type="button" id="btnTemaOscuro" class="btn btn-primary-custom btn-sm" aria-pressed="true">
+            <i class="bi bi-moon-stars me-1" aria-hidden="true"></i> Modo Oscuro
+          </button>
+        </div>
+      </div>
+
+      <div id="seccionAlarmaConfig" class="config-section">
+        <div class="config-section-title">
+          <i class="bi bi-bell" aria-hidden="true"></i> Alarma Sonora
+        </div>
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" id="chkAlarmaSonoraConfig" checked>
+          <label class="form-check-label small" for="chkAlarmaSonoraConfig">Activar alarma sonora ante somnolencia</label>
+        </div>
+        <div class="mb-3">
+          <label for="selectTipoAlarma" class="form-label small mb-1">Patrón de Alarma</label>
+          <select id="selectTipoAlarma" class="form-select form-select-sm">
+            <option value="continua">Continua (Sirena sostenida)</option>
+            <option value="pulsos_rapidos">Tics rápidos (cada 250 ms)</option>
+            <option value="pulsos_medios" selected>Tics medios (cada 500 ms)</option>
+            <option value="pulsos_lentos">Tics lentos (cada 1000 ms)</option>
+            <option value="doble_tic">Doble tic de cabina (cada 900 ms)</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label for="sliderVolumenAlarma" class="form-label small mb-0">Volumen de Alarma</label>
+            <span id="txtVolumenAlarma" class="small fw-semibold">75%</span>
+          </div>
+          <input type="range" class="form-range" id="sliderVolumenAlarma" min="20" max="100" step="5" value="75">
+        </div>
+        <button type="button" id="btnProbarAlarma" class="btn btn-outline-custom btn-sm w-100">
+          <i class="bi bi-volume-up me-1" aria-hidden="true"></i> Probar Sonido
+        </button>
+      </div>
+
+      <div class="config-section">
+        <div class="config-section-title">
+          <i class="bi bi-universal-access" aria-hidden="true"></i> Accesibilidad
+        </div>
+        <div class="mb-3">
+          <label for="selectTamanoFuente" class="form-label small mb-1">Tamaño de Fuente</label>
+          <select id="selectTamanoFuente" class="form-select form-select-sm">
+            <option value="90%">Pequeño (Compacto - 90%)</option>
+            <option value="100%" selected>Estándar (Recomendado - 100%)</option>
+            <option value="115%">Grande (115%)</option>
+            <option value="130%">Muy Grande (130%)</option>
+          </select>
+        </div>
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" id="chkAltoContraste">
+          <label class="form-check-label small" for="chkAltoContraste">Modo de Alto Contraste</label>
+        </div>
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" id="chkReducirMovimiento">
+          <label class="form-check-label small" for="chkReducirMovimiento">Reducir animaciones y transiciones</label>
+        </div>
+        <button type="button" id="btnRestablecerAccesibilidad" class="btn btn-outline-custom btn-sm w-100">
+          <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Restablecer recomendada
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script type="module" src="assets/js/app.js"></script>
+  <script type="module" src="assets/js/app.js?v=6"></script>
 </body>
 </html>

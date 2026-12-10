@@ -1,7 +1,14 @@
-import { getAuthHeaders, getSesion } from './app.js';
+import { getAuthHeaders, getSesion } from './app.js?v=6';
 
 let chartConsumoInstance = null;
 let chartLatenciaInstance = null;
+let ultimosEndpointsSoporte = null;
+
+window.addEventListener('somnolencia:themechange', () => {
+  if (ultimosEndpointsSoporte) {
+    renderizarGraficasSoporte(ultimosEndpointsSoporte);
+  }
+});
 
 const elEstadoGlobal = document.getElementById('soporteEstadoGlobal');
 const elEntornoTxt = document.getElementById('soporteEntornoTxt');
@@ -51,11 +58,12 @@ export async function cargarSoporteSistema() {
     if (!resp.ok) return;
 
     const data = await resp.json();
+    ultimosEndpointsSoporte = data.endpoints || [];
     renderizarResumen(data);
     renderizarSalud(data.saludComponentes || []);
-    renderizarTablaEndpoints(data.endpoints || []);
+    renderizarTablaEndpoints(ultimosEndpointsSoporte);
     renderizarPoliticas(data.politicasProteccion || []);
-    renderizarGraficasSoporte(data.endpoints || []);
+    renderizarGraficasSoporte(ultimosEndpointsSoporte);
   } catch {}
 }
 
@@ -149,8 +157,8 @@ function renderizarGraficasSoporte(endpoints) {
   if (!canvasConsumo || !canvasLatencia || typeof Chart === 'undefined') return;
 
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  const textColor = isDark ? '#EDEFF0' : '#354047';
-  const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
+  const textColor = isDark ? '#EDEFF0' : '#242D32';
+  const gridColor = isDark ? 'rgba(237, 239, 240, 0.14)' : 'rgba(36, 45, 50, 0.12)';
 
   const topEndpoints = endpoints.slice(0, 8);
   const etiquetas = topEndpoints.map(e => `${e.metodo} ${e.ruta}`);

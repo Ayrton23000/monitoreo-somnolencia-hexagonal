@@ -35,6 +35,7 @@ public record LoginResponseDto(
     Guid UsuarioId,
     string Username,
     string NombreCompleto,
+    string Cedula,
     string Rol
 );
 
@@ -87,6 +88,17 @@ public record AuditLogDto(
 public record CrearUsuarioDto(
     string Username,
     string NombreCompleto,
+    string Cedula,
     string Password,
+    string Rol
+);
+
+public record ActualizarCedulaDto(string Cedula);
+
+public record PerfilUsuarioDto(
+    Guid UsuarioId,
+    string Username,
+    string NombreCompleto,
+    string Cedula,
     string Rol
 );

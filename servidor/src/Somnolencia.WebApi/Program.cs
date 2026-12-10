@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.RateLimiting;
+using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -49,7 +50,12 @@ builder.Services.AddDbContextPool<SomnolenciaDbContext>(options =>
 
 builder.Services.AddStackExchangeRedisCache(options =>
 {
-    options.Configuration = builder.Configuration["REDIS_CONNECTION_STRING"] ?? "localhost:6379";
+    var redisConn = builder.Configuration["REDIS_CONNECTION_STRING"] ?? "localhost:6379";
+    if (!redisConn.Contains("abortConnect", StringComparison.OrdinalIgnoreCase))
+    {
+        redisConn = $"{redisConn},abortConnect=false,connectTimeout=1000,syncTimeout=1000";
+    }
+    options.Configuration = redisConn;
     options.InstanceName = "Somnolencia_";
 });
 
@@ -165,6 +171,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<SomnolenciaDbContext>();
 
     await db.Database.EnsureCreatedAsync();
+    await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ""Cedula"" character varying(10) NOT NULL DEFAULT '';");
 
     var idAdmin = Guid.Parse("99999999-9999-9999-9999-999999999999");
     var idCond1 = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -173,10 +180,10 @@ using (var scope = app.Services.CreateScope())
 
     var cuentasBase = new[]
     {
-        (Id: idAdmin, User: "admin", Nombre: "Administrador General de Flota", Pass: "admin123", Rol: "Administrador"),
-        (Id: idCond1, User: "conductor1", Nombre: "Carlos Mendoza (Turno Nocturno)", Pass: "123456", Rol: "Conductor"),
-        (Id: idCond2, User: "conductor2", Nombre: "Diego Ordoñez (Ruta Costera)", Pass: "123456", Rol: "Conductor"),
-        (Id: idCond3, User: "conductor3", Nombre: "Mateo Sarmiento (Transporte Pesado)", Pass: "123456", Rol: "Conductor")
+        (Id: idAdmin, User: "admin", Nombre: "Administrador General de Flota", Cedula: "0700000001", Pass: "admin123", Rol: "Administrador"),
+        (Id: idCond1, User: "conductor1", Nombre: "Carlos Mendoza (Turno Nocturno)", Cedula: "0701111111", Pass: "123456", Rol: "Conductor"),
+        (Id: idCond2, User: "conductor2", Nombre: "Diego Ordoñez (Ruta Costera)", Cedula: "0702222222", Pass: "123456", Rol: "Conductor"),
+        (Id: idCond3, User: "conductor3", Nombre: "Mateo Sarmiento (Transporte Pesado)", Cedula: "0703333333", Pass: "123456", Rol: "Conductor")
     };
 
     foreach (var c in cuentasBase)
@@ -184,13 +191,17 @@ using (var scope = app.Services.CreateScope())
         var existente = await db.Usuarios.FirstOrDefaultAsync(u => u.Username == c.User);
         if (existente is null)
         {
-            await db.Usuarios.AddAsync(new Usuario(c.Id, c.User, c.Nombre, BCrypt.Net.BCrypt.HashPassword(c.Pass), c.Rol));
+            await db.Usuarios.AddAsync(new Usuario(c.Id, c.User, c.Nombre, c.Cedula, BCrypt.Net.BCrypt.HashPassword(c.Pass), c.Rol));
         }
         else if (!BCrypt.Net.BCrypt.Verify(c.Pass, existente.PasswordHash))
         {
             db.Usuarios.Remove(existente);
             await db.SaveChangesAsync();
-            await db.Usuarios.AddAsync(new Usuario(c.Id, c.User, c.Nombre, BCrypt.Net.BCrypt.HashPassword(c.Pass), c.Rol));
+            await db.Usuarios.AddAsync(new Usuario(c.Id, c.User, c.Nombre, c.Cedula, BCrypt.Net.BCrypt.HashPassword(c.Pass), c.Rol));
+        }
+        else if (string.IsNullOrWhiteSpace(existente.Cedula))
+        {
+            existente.ActualizarCedula(c.Cedula);
         }
     }
     await db.SaveChangesAsync();
@@ -234,6 +245,7 @@ app.UseRequestTimeouts();
 
 var rutasCliente = new[]
 {
+    Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", "..", "..", "cliente")),
     Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", "..", "cliente")),
     Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", "cliente")),
     Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "cliente")),
@@ -243,17 +255,28 @@ var rutasCliente = new[]
 var rutaClienteElegida = rutasCliente.FirstOrDefault(Directory.Exists);
 if (rutaClienteElegida != null)
 {
-    app.UseFileServer(new FileServerOptions
+    var fileServerOptions = new FileServerOptions
     {
         FileProvider = new PhysicalFileProvider(rutaClienteElegida),
         RequestPath = "",
         EnableDefaultFiles = true
-    });
+    };
+    fileServerOptions.StaticFileOptions.OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers["Cache-Control"] = "no-cache, must-revalidate";
+    };
+    app.UseFileServer(fileServerOptions);
 }
 else
 {
     app.UseDefaultFiles();
-    app.UseStaticFiles();
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        OnPrepareResponse = ctx =>
+        {
+            ctx.Context.Response.Headers["Cache-Control"] = "no-cache, must-revalidate";
+        }
+    });
 }
 
 app.UseAuthentication();
@@ -320,6 +343,7 @@ app.MapPost("/api/v1/auth/login", async (
         new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
         new Claim(ClaimTypes.Name, user.Username),
         new Claim("NombreCompleto", user.NombreCompleto),
+        new Claim("Cedula", user.Cedula),
         new Claim(ClaimTypes.Role, user.Rol)
     };
 
@@ -346,6 +370,7 @@ app.MapPost("/api/v1/auth/login", async (
         user.Id,
         user.Username,
         user.NombreCompleto,
+        user.Cedula,
         user.Rol
     ));
 }).RequireRateLimiting("PoliticaAuth")
@@ -452,24 +477,37 @@ app.MapGet("/api/v2/admin/metricas-modelo", (HttpContext http) =>
 
 app.MapPost("/api/v1/admin/usuarios", async (
     CrearUsuarioDto dto,
+    IValidator<CrearUsuarioDto> validator,
     ClaimsPrincipal user,
     IEventoFatigaRepositoryPort repo,
     CancellationToken ct) =>
 {
-    if (string.IsNullOrWhiteSpace(dto.Username) || string.IsNullOrWhiteSpace(dto.Password))
-        return Results.BadRequest(new { mensaje = "Usuario y contraseña obligatorios." });
+    var validacion = await validator.ValidateAsync(dto, ct);
+    if (!validacion.IsValid)
+    {
+        var primerError = validacion.Errors[0].ErrorMessage;
+        return Results.BadRequest(new { mensaje = primerError, errores = validacion.Errors.Select(e => e.ErrorMessage) });
+    }
 
-    var existente = await repo.ObtenerUsuarioPorUsernameAsync(dto.Username.Trim(), ct);
+    var usernameLimpio = dto.Username.Trim();
+    var nombreLimpio = dto.NombreCompleto.Trim();
+    var cedulaLimpia = dto.Cedula.Trim();
+
+    var existente = await repo.ObtenerUsuarioPorUsernameAsync(usernameLimpio, ct);
     if (existente is not null)
         return Results.Conflict(new { mensaje = "El nombre de usuario ya existe en la base de datos." });
+
+    if (await repo.ExisteCedulaEnOtroUsuarioAsync(cedulaLimpia, null, ct))
+        return Results.Conflict(new { mensaje = "La cédula ingresada ya está registrada en otro usuario." });
 
     var rolValido = dto.Rol == "Administrador" ? "Administrador" : "Conductor";
     var passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
 
     var nuevo = new Usuario(
         Guid.NewGuid(),
-        dto.Username.Trim(),
-        string.IsNullOrWhiteSpace(dto.NombreCompleto) ? dto.Username.Trim() : dto.NombreCompleto.Trim(),
+        usernameLimpio,
+        nombreLimpio,
+        cedulaLimpia,
         passwordHash,
         rolValido
     );
@@ -482,9 +520,66 @@ app.MapPost("/api/v1/admin/usuarios", async (
         nuevo.Id,
         nuevo.Username,
         nuevo.NombreCompleto,
+        nuevo.Cedula,
         nuevo.Rol
     });
-}).RequireAuthorization("SoloAdministrador");
+}).RequireAuthorization("SoloAdministrador")
+  .WithTags("Administración de Personal")
+  .WithSummary("Crea un nuevo conductor o administrador validando longitud, formato y cédula única.");
+
+app.MapGet("/api/v1/perfil/mio", async (
+    ClaimsPrincipal user,
+    IEventoFatigaRepositoryPort repo,
+    CancellationToken ct) =>
+{
+    var idClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (!Guid.TryParse(idClaim, out var usuarioId))
+        return Results.Unauthorized();
+
+    var usuario = await repo.ObtenerUsuarioPorIdAsync(usuarioId, ct);
+    if (usuario is null)
+        return Results.NotFound(new { mensaje = "Usuario no encontrado." });
+
+    return Results.Ok(new PerfilUsuarioDto(
+        usuario.Id,
+        usuario.Username,
+        usuario.NombreCompleto,
+        usuario.Cedula,
+        usuario.Rol
+    ));
+}).RequireAuthorization("Autenticado")
+  .WithTags("Perfil de Usuario")
+  .WithSummary("Obtiene los datos del perfil del usuario autenticado incluyendo su cédula.");
+
+app.MapPut("/api/v1/perfil/cedula", async (
+    ActualizarCedulaDto dto,
+    IValidator<ActualizarCedulaDto> validator,
+    ClaimsPrincipal user,
+    IEventoFatigaRepositoryPort repo,
+    CancellationToken ct) =>
+{
+    var idClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (!Guid.TryParse(idClaim, out var usuarioId))
+        return Results.Unauthorized();
+
+    var validacion = await validator.ValidateAsync(dto, ct);
+    if (!validacion.IsValid)
+        return Results.BadRequest(new { mensaje = validacion.Errors[0].ErrorMessage });
+
+    var cedulaLimpia = dto.Cedula.Trim();
+    if (await repo.ExisteCedulaEnOtroUsuarioAsync(cedulaLimpia, usuarioId, ct))
+        return Results.Conflict(new { mensaje = "La cédula ingresada ya pertenece a otro usuario registrado." });
+
+    var username = user.Identity?.Name ?? "usuario";
+    var rol = user.FindFirst(ClaimTypes.Role)?.Value ?? "Conductor";
+    var actualizado = await repo.ActualizarCedulaUsuarioAsync(usuarioId, cedulaLimpia, username, rol, ct);
+
+    return actualizado
+        ? Results.Ok(new { cedula = cedulaLimpia, mensaje = "Cédula actualizada correctamente." })
+        : Results.NotFound(new { mensaje = "Usuario no encontrado." });
+}).RequireAuthorization("Autenticado")
+  .WithTags("Perfil de Usuario")
+  .WithSummary("Permite al usuario autenticado actualizar su propia cédula.");
 
 var politicasProteccionHttp = new List<PoliticaProteccionHttpDto>
 {

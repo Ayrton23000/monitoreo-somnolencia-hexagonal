@@ -1,9 +1,9 @@
-import { initCamara, detenerCamara, setSesionCamara } from './camara.js';
-import { cargarHistorialPersonal, cargarHistorialAdmin, inicializarFiltrosAdmin } from './historial.js';
-import { cargarDashboardAdmin } from './dashboard.js';
-import { inicializarGestionUsuarios } from './usuarios.js';
-import { cargarAuditLogs, cargarMetricasModelo } from './auditoria.js';
-import { cargarSoporteSistema, inicializarSoporte } from './soporte.js';
+import { initCamara, detenerCamara, setSesionCamara } from './camara.js?v=6';
+import { cargarHistorialPersonal, cargarHistorialAdmin, inicializarFiltrosAdmin } from './historial.js?v=6';
+import { cargarDashboardAdmin } from './dashboard.js?v=6';
+import { inicializarGestionUsuarios } from './usuarios.js?v=6';
+import { cargarAuditLogs, cargarMetricasModelo } from './auditoria.js?v=6';
+import { cargarSoporteSistema, inicializarSoporte } from './soporte.js?v=6';
 
 let sesionUsuario = null;
 
@@ -19,29 +19,94 @@ export function getAuthHeaders() {
   return headers;
 }
 
-const themeToggleBtn = document.getElementById('themeToggleBtn');
-const themeIcon = document.getElementById('themeIcon');
-const themeLabel = document.getElementById('themeLabel');
+const btnTemaClaro = document.getElementById('btnTemaClaro');
+const btnTemaOscuro = document.getElementById('btnTemaOscuro');
+const selectTamanoFuente = document.getElementById('selectTamanoFuente');
+const chkAltoContraste = document.getElementById('chkAltoContraste');
+const chkReducirMovimiento = document.getElementById('chkReducirMovimiento');
+const btnRestablecerAccesibilidad = document.getElementById('btnRestablecerAccesibilidad');
 
 function aplicarTema(tema) {
   document.documentElement.setAttribute('data-theme', tema);
+  document.documentElement.setAttribute('data-bs-theme', tema);
   localStorage.setItem('somnolencia_theme', tema);
-  if (tema === 'dark') {
-    themeIcon.className = 'bi bi-sun';
-    themeLabel.textContent = 'Modo Claro';
-  } else {
-    themeIcon.className = 'bi bi-moon-stars';
-    themeLabel.textContent = 'Modo Oscuro';
+
+  if (btnTemaClaro && btnTemaOscuro) {
+    const esOscuro = tema === 'dark';
+    btnTemaClaro.className = `btn ${esOscuro ? 'btn-outline-custom' : 'btn-primary-custom'} btn-sm`;
+    btnTemaOscuro.className = `btn ${esOscuro ? 'btn-primary-custom' : 'btn-outline-custom'} btn-sm`;
+    btnTemaClaro.setAttribute('aria-pressed', String(!esOscuro));
+    btnTemaOscuro.setAttribute('aria-pressed', String(esOscuro));
   }
+
+  window.dispatchEvent(new CustomEvent('somnolencia:themechange', { detail: { tema } }));
+}
+
+function aplicarAccesibilidad({ fontScale, highContrast, reducedMotion }) {
+  const escalaValida = ['90%', '100%', '115%', '130%'].includes(fontScale) ? fontScale : '100%';
+  const contraste = Boolean(highContrast);
+  const sinAnimaciones = Boolean(reducedMotion);
+
+  document.documentElement.style.fontSize = escalaValida;
+  document.documentElement.setAttribute('data-contrast', contraste ? 'high' : 'normal');
+  document.documentElement.setAttribute('data-reduced-motion', sinAnimaciones ? 'true' : 'false');
+
+  localStorage.setItem('somnolencia_font_scale', escalaValida);
+  localStorage.setItem('somnolencia_high_contrast', String(contraste));
+  localStorage.setItem('somnolencia_reduced_motion', String(sinAnimaciones));
+
+  if (selectTamanoFuente) selectTamanoFuente.value = escalaValida;
+  if (chkAltoContraste) chkAltoContraste.checked = contraste;
+  if (chkReducirMovimiento) chkReducirMovimiento.checked = sinAnimaciones;
 }
 
 const temaGuardado = localStorage.getItem('somnolencia_theme') || 'dark';
 aplicarTema(temaGuardado);
 
-themeToggleBtn.addEventListener('click', () => {
-  const actual = document.documentElement.getAttribute('data-theme') || 'dark';
-  aplicarTema(actual === 'dark' ? 'light' : 'dark');
+aplicarAccesibilidad({
+  fontScale: localStorage.getItem('somnolencia_font_scale') || '100%',
+  highContrast: localStorage.getItem('somnolencia_high_contrast') === 'true',
+  reducedMotion: localStorage.getItem('somnolencia_reduced_motion') === 'true'
 });
+
+if (btnTemaClaro) btnTemaClaro.addEventListener('click', () => aplicarTema('light'));
+if (btnTemaOscuro) btnTemaOscuro.addEventListener('click', () => aplicarTema('dark'));
+
+if (selectTamanoFuente) {
+  selectTamanoFuente.addEventListener('change', () => {
+    aplicarAccesibilidad({
+      fontScale: selectTamanoFuente.value,
+      highContrast: chkAltoContraste?.checked,
+      reducedMotion: chkReducirMovimiento?.checked
+    });
+  });
+}
+
+if (chkAltoContraste) {
+  chkAltoContraste.addEventListener('change', () => {
+    aplicarAccesibilidad({
+      fontScale: selectTamanoFuente?.value || '100%',
+      highContrast: chkAltoContraste.checked,
+      reducedMotion: chkReducirMovimiento?.checked
+    });
+  });
+}
+
+if (chkReducirMovimiento) {
+  chkReducirMovimiento.addEventListener('change', () => {
+    aplicarAccesibilidad({
+      fontScale: selectTamanoFuente?.value || '100%',
+      highContrast: chkAltoContraste?.checked,
+      reducedMotion: chkReducirMovimiento.checked
+    });
+  });
+}
+
+if (btnRestablecerAccesibilidad) {
+  btnRestablecerAccesibilidad.addEventListener('click', () => {
+    aplicarAccesibilidad({ fontScale: '100%', highContrast: false, reducedMotion: false });
+  });
+}
 
 const sidebar = document.getElementById('appSidebar');
 const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
@@ -91,6 +156,8 @@ export function navegarA(viewId) {
 
   if (viewId === 'vista-mi-historial') {
     cargarHistorialPersonal();
+  } else if (viewId === 'vista-mi-perfil') {
+    cargarMiPerfil();
   } else if (viewId === 'vista-dashboard') {
     cargarDashboardAdmin();
   } else if (viewId === 'vista-historial-global') {
@@ -121,6 +188,90 @@ const btnCerrarSesion = document.getElementById('btnCerrarSesion');
 const userNombreTxt = document.getElementById('userNombreTxt');
 const userRolTxt = document.getElementById('userRolTxt');
 const adminElements = document.querySelectorAll('.admin-only');
+const perfilUsername = document.getElementById('perfilUsername');
+const perfilNombreCompleto = document.getElementById('perfilNombreCompleto');
+const perfilRol = document.getElementById('perfilRol');
+const perfilCedulaActual = document.getElementById('perfilCedulaActual');
+const formMiCedula = document.getElementById('formMiCedula');
+const inputMiCedula = document.getElementById('inputMiCedula');
+const alertaMiPerfil = document.getElementById('alertaMiPerfil');
+
+function renderizarPerfilUI(perfil) {
+  if (!perfil) return;
+  if (perfilUsername) perfilUsername.textContent = perfil.username || '-';
+  if (perfilNombreCompleto) perfilNombreCompleto.textContent = perfil.nombreCompleto || '-';
+  if (perfilRol) perfilRol.textContent = perfil.rol || '-';
+  if (perfilCedulaActual) perfilCedulaActual.textContent = perfil.cedula || 'Sin registrar';
+  if (inputMiCedula) inputMiCedula.value = perfil.cedula || '';
+}
+
+async function cargarMiPerfil() {
+  if (!sesionUsuario) return;
+  renderizarPerfilUI(sesionUsuario);
+  try {
+    const resp = await fetch('/api/v1/perfil/mio', {
+      headers: getAuthHeaders()
+    });
+    if (!resp.ok) return;
+    const perfil = await resp.json();
+    sesionUsuario = {
+      ...sesionUsuario,
+      cedula: perfil.cedula,
+      nombreCompleto: perfil.nombreCompleto
+    };
+    sessionStorage.setItem('somnolencia_session', JSON.stringify(sesionUsuario));
+    renderizarPerfilUI(perfil);
+  } catch {}
+}
+
+if (inputMiCedula) {
+  inputMiCedula.addEventListener('input', () => {
+    inputMiCedula.value = inputMiCedula.value.replace(/\D/g, '').slice(0, 10);
+  });
+}
+
+if (formMiCedula) {
+  formMiCedula.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!sesionUsuario || !alertaMiPerfil) return;
+
+    alertaMiPerfil.classList.add('d-none');
+    const nuevaCedula = inputMiCedula.value.trim();
+
+    if (!/^\d{10}$/.test(nuevaCedula)) {
+      alertaMiPerfil.className = 'alert alert-danger py-2 small';
+      alertaMiPerfil.textContent = 'La cédula debe contener exactamente 10 dígitos numéricos.';
+      alertaMiPerfil.classList.remove('d-none');
+      return;
+    }
+
+    try {
+      const resp = await fetch('/api/v1/perfil/cedula', {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ cedula: nuevaCedula })
+      });
+
+      const data = await resp.json().catch(() => ({}));
+      alertaMiPerfil.classList.remove('d-none');
+
+      if (resp.ok) {
+        sesionUsuario = { ...sesionUsuario, cedula: data.cedula || nuevaCedula };
+        sessionStorage.setItem('somnolencia_session', JSON.stringify(sesionUsuario));
+        renderizarPerfilUI(sesionUsuario);
+        alertaMiPerfil.className = 'alert alert-success py-2 small';
+        alertaMiPerfil.textContent = data.mensaje || 'Cédula actualizada correctamente.';
+      } else {
+        alertaMiPerfil.className = 'alert alert-danger py-2 small';
+        alertaMiPerfil.textContent = data.mensaje || 'No se pudo actualizar la cédula.';
+      }
+    } catch {
+      alertaMiPerfil.className = 'alert alert-danger py-2 small';
+      alertaMiPerfil.textContent = 'Error de conexión con el servidor.';
+      alertaMiPerfil.classList.remove('d-none');
+    }
+  });
+}
 
 function activarSesionUI(sesion) {
   sesionUsuario = sesion;
@@ -129,6 +280,7 @@ function activarSesionUI(sesion) {
 
   userNombreTxt.textContent = sesion.nombreCompleto;
   userRolTxt.textContent = sesion.rol;
+  renderizarPerfilUI(sesion);
 
   contenedorLogin.classList.add('d-none');
   contenedorApp.classList.remove('d-none');
@@ -159,6 +311,13 @@ formLogin.addEventListener('submit', async (e) => {
     });
 
     if (!resp.ok) {
+      if (resp.status === 429) {
+        alertaLogin.textContent = 'Demasiados intentos de ingreso. Espere un minuto e intente nuevamente.';
+      } else if (resp.status === 401) {
+        alertaLogin.textContent = 'Usuario o contraseña incorrectos. Verifique sus credenciales.';
+      } else {
+        alertaLogin.textContent = `No se pudo iniciar sesión (código ${resp.status}).`;
+      }
       alertaLogin.classList.remove('d-none');
       return;
     }
@@ -167,6 +326,7 @@ formLogin.addEventListener('submit', async (e) => {
     inputPass.value = '';
     activarSesionUI(data);
   } catch (error) {
+    alertaLogin.textContent = 'No hay conexión con el servidor. Verifique que el sistema esté iniciado.';
     alertaLogin.classList.remove('d-none');
   }
 });
